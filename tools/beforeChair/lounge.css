@@ -1,0 +1,97 @@
+#sculpt{inset:0;width:100%;height:100%;mask-image:none}
+#photoWish{padding:0;display:block;position:relative;border-radius:14px;overflow:hidden;background:#382328;border:1px solid #f5dfc487;width:100%;margin:15px auto}
+#photoWish img{display:block;width:100%;aspect-ratio:1;object-fit:cover;transform:scale(1.1)}
+#photoWish b{position:absolute;bottom:8px;right:8px;background:#2b1722cc;border:1px solid var(--line);padding:6px;border-radius:50%}
+#photoWish svg{width:16px;height:16px}
+#brief:has(#photoWish){background:linear-gradient(150deg,#fff7ee,#f7e5d8);border:1px solid #fffbf3;color:#311923;box-shadow:0 16px 52px #270f1c4f}
+#brief:has(#photoWish) .tag{color:#854058;letter-spacing:1.4px}
+#brief:has(#photoWish) h1{margin-top:10px;font-size:clamp(29px,2.7vw,44px)}
+#brief:has(#photoWish) .subtitle{color:#83475c}
+.wishTrack{height:6px;background:#e7cebf;border-radius:22px;overflow:hidden}
+.wishTrack i{display:block;height:100%;background:#9a3452;transition:width .2s}
+.wishScore{font-size:12px;margin-bottom:6px}
+#brief .tasks{display:flex;justify-content:space-evenly;gap:2px;margin:13px 0 8px}
+#brief .task{padding:3px;position:relative;border-radius:50%;display:grid;place-items:center;width:38px;height:38px;flex:none}
+#brief .task.chosen{border-color:#803750;box-shadow:0 0 0 2px #872b4330}
+#brief .task .dot{display:block;position:absolute;width:26px;height:26px;top:5px;left:5px;z-index:1}
+#brief .task .meter{position:absolute;inset:1px;background:conic-gradient(#9b3952 var(--pct),#d8bdb1 var(--pct));width:34px;height:34px}
+#brief .task .meter:after{background:#fff6ef;width:30px;height:30px}
+#brief .task.done .meter svg{position:absolute;z-index:2;top:17px;left:19px;background:#7d2e49;border-radius:12px;padding:2px;color:white}
+#brief .compact #bonus{display:inline-flex;width:auto;margin:0;padding:5px 9px;gap:6px;color:#874059;background:#edd3c2;border:none}
+#brief .compact #bonus b,#brief .compact #bonus svg{color:inherit}
+#brief .compact #bonus.won{background:#416354;color:white}
+#brief .compact #count{color:#7c4651}
+#randomGuest,#returnLook{width:100%;margin-top:12px}
+@media(max-height:720px) and (min-width:901px){#photoWish{width:85%;margin:10px auto}#brief:has(#photoWish){padding:14px}}
+@media(max-width:900px){#brief:not(.open):has(#photoWish){padding:5px;max-width:80px;border-radius:14px}#brief:not(.open):has(#photoWish)>:not(#photoWish){display:none}#brief:not(.open) #photoWish{display:block;margin:0;width:66px;border-radius:10px}#brief:not(.open) #photoWish b{display:none}#brief.open:has(#photoWish){z-index:6;max-height:calc(100% - 260px)}}
+
+
+/* Photo swatches, compact studio controls and salon reception. */
+#brief .tasks{gap:3px;flex-wrap:wrap}
+#brief .task b{position:absolute;z-index:1;width:22px;height:22px;left:8px;top:7px;background-image:var(--kit);background-size:400% 300%;filter:drop-shadow(0 1px 2px #2d081f9e)}
+#brief .task .dot{box-shadow:inset 0 0 0 1px #3915271f}
+#brief .task.done .meter{z-index:2;background:transparent}
+#brief .task.done .meter:after{display:none}
+#brief .task.done{border-color:#30614b}
+#brief .task.done .meter svg{background:#30614b;top:20px;left:20px}
+#photoWish b{color:#fff8ee}
+#photoWish img,.product b{transition:transform .3s}
+#photoWish:hover img{transform:scale(1.18)}
+#kit,#orbit,#dock{background:linear-gradient(150deg,#3f252cf7,#23151bf7);box-shadow:0 16px 60px #270f1c47,inset 0 1px #fff1dc12}
+.product{border-radius:13px;background:linear-gradient(165deg,#ffcbb51a,#f0c1ae08);border:1px solid #f9c6b515}
+.product:hover b{transform:scale(1.1) translateY(-1px)}
+.product.selected{background:linear-gradient(155deg,#fff2df,#eec4a7);border-color:#ffeddb;color:#45222b;box-shadow:0 4px 12px #20091663}
+#tabs .active,#helpers .active,.choices .active{background:#794354;color:white;border-color:#e7ad9d75}
+#orbit #straight{font-variant-numeric:tabular-nums}
+#kit .heading h2{font-weight:500;letter-spacing:-.4px}
+#acceptGuest{width:100%;margin-top:16px}
+.referenceFull{max-height:min(62dvh,520px);margin:12px auto;display:block}
+.marque{display:grid;grid-template-columns:auto 1fr;align-items:center}
+.marque>svg{grid-row:1/3;grid-column:1;width:39px;height:39px;color:var(--gold);margin-right:13px}
+#condition span{display:flex;gap:3px;margin-top:7px}
+#condition i{background:#f7ceae38;border-radius:5px;height:4px;flex:1}
+#condition i.full{background:var(--gold)}
+#shop .storetop,#shop .storebottom{border:1px solid #f6d4bf33;box-shadow:0 10px 32px #2506123b,inset 0 1px #ffead017;background:linear-gradient(145deg,#3b222af7,#211419f7);width:min(95vw,1000px)}
+#shop .storebottom{background:linear-gradient(120deg,#fff6ec,#f3e2d5);color:#3b2028;border-color:#fff9f0}
+.storebottom #gear{color:#904358}
+.storebottom button:not(.primary):hover{background:#e2c3b9}
+.storebottom #tour,.storebottom #practice{border:1px solid #72374b38}
+#shop #work,#finish{background:linear-gradient(130deg,#a1465c,#67273f);color:white;box-shadow:0 5px 15px #42082438,inset 0 1px #fff5e833;border:1px solid #9a505f}
+#shop #work:hover,#finish:hover{filter:brightness(1.15)}
+#shop #work:after{content:' →';font-size:18px;line-height:.8}
+#shop #funds{color:#39222a;background:#ffdfac;border:none;font-variant-numeric:tabular-nums}
+#shop #store{border-color:#ecc4b148;background:#f8b5ad17}
+#shop #wishPeek{width:56px;height:56px;padding:0;border-radius:14px;overflow:hidden;flex:none;box-shadow:0 3px 9px #46242744;border:2px solid white}
+#wishPeek img{width:100%;height:100%;object-fit:cover;transform:scale(1.15)}
+#shopName{line-height:1.08;margin-top:3px}
+@media(min-width:801px){
+ .storebottom,.storetop{gap:clamp(9px,1.5vw,22px)}
+ .storebottom{padding:10px 17px}
+ .storetop{padding:12px 20px}
+ .storebottom .upNext{min-width:0}
+ #shopName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(20px,1.8vw,27px)}
+ #work{flex:none}
+ #shop #store{padding:13px 16px}
+}
+@media(max-width:1000px){.marque>svg,#store svg,#practice svg,#condition{display:none}.marque{display:block}}
+@media(max-width:800px){
+ #shop .storebottom{gap:6px;padding:9px 12px}
+ #shop .storebottom .upNext{width:calc(100% - 56px)}
+ #shop #wishPeek{width:42px;height:42px;border-radius:10px}
+ #shop #work:after{display:none}
+ #shop #work{padding-inline:10px}
+ #brief.open:has(#photoWish){overflow:auto;max-height:calc(100% - 104px)}
+ #brief.open:has(#photoWish) h1:after{color:#833e56;content:' ⌃'}
+}
+@media(max-width:400px){#shop .storebottom{padding:8px;gap:4px}#shop #work{padding-inline:6px}}
+@media(max-height:700px) and (min-width:901px){#brief:has(#photoWish){max-height:calc(100% - 90px)}}
+
+#shop .storebottom #tour,#shop .storebottom #angle,#shop .storebottom #salonMusic{color:#753a4c}
+#shop .storebottom .active{color:white!important;background:#7c3d53}
+#brief .compact #bonus.won{color:white;background:#365f50;opacity:1}
+#brief .tasks .task.done{opacity:1}
+@media(max-width:900px){
+ #brief.open:has(#photoWish){max-height:calc(100% - 104px);overflow:auto}
+ #brief.open #photoWish{max-height:30dvh}
+ #brief.open #photoWish img{height:30dvh}
+}

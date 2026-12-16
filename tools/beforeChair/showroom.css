@@ -1,0 +1,123 @@
+/* Salon shop, scoped to the shared dialog only while the shop is open. */
+dialog:has(#showroom){
+ --sr-ink:#371e29;--sr-second:#725360;--sr-paper:#fffaf3;--sr-lip:#822e44;--sr-rim:#c7987d52;
+ width:min(1032px,95vw);max-width:95vw;max-height:92dvh;padding:0;overflow:auto;scrollbar-gutter:stable;
+ color:var(--sr-ink);background:linear-gradient(138deg,#fffaf2,#f6e9df);
+ border:1px solid #fff0dd;border-radius:26px;
+ box-shadow:0 35px 98px #11030869,0 8px 32px #21071333;
+ scrollbar-color:#b98b7b transparent
+}
+dialog:has(#showroom)::backdrop{backdrop-filter:blur(12px);background:#20111aad}
+dialog:has(#showroom) #close{top:23px;right:23px;background:#f3e1d5;color:var(--sr-ink);border-radius:100%;width:36px;height:36px;z-index:2}
+dialog:has(#showroom) #close:hover{background:#e7cdbf}
+dialog:has(#showroom) button:focus-visible{outline-color:var(--sr-lip);outline-offset:2px}
+#showroom{padding:23px 24px 16px}
+#showroom .sr-head,#showroom .sr-wallet,#showroom .sr-controls,#showroom #shopTabs,#showroom .sr-note,#showroom .sr-arrows{display:flex;align-items:center}
+#showroom .sr-head{padding:0 52px 16px 3px;border-bottom:1px solid var(--sr-rim);gap:14px}
+#showroom h2{margin:0 auto 0 0;font-size:clamp(31px,3.2vw,42px);font-weight:600;letter-spacing:-.026em;line-height:1}
+#showroom .sr-wallet{gap:7px;font-size:12px;color:var(--sr-second)}
+#showroom .sr-wallet svg{color:#b5733d;width:23px;height:23px}
+#showroom .sr-wallet strong{font-size:19px;font-weight:700;margin-left:4px;white-space:nowrap;color:var(--sr-ink)}
+#showroom .sr-controls{justify-content:space-between;gap:12px;margin:16px 0}
+#showroom #shopTabs{border-radius:40px;padding:4px;background:#e8d1c54a;border:1px solid var(--sr-rim);gap:4px;margin:0}
+#showroom #shopTabs button{min-width:116px;padding:8px 15px;border-radius:23px;color:var(--sr-second);font-size:13px;font-weight:700}
+#showroom #shopTabs button:hover{background:#fff8ec}
+#showroom #shopTabs button.active{background:linear-gradient(140deg,#57313c,#351e2a);color:#ffe8c8;box-shadow:0 2px 6px #502f3424}
+#showroom #shopTabs svg{width:16px;height:16px}
+#showroom .sr-count{color:var(--sr-second);font-size:12px;font-variant-numeric:tabular-nums}
+#showroom .sr-catalog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+#showroom .sr-card{display:flex;flex-direction:column;padding:7px;min-width:0;border-radius:18px;border:1px solid var(--sr-rim);background:var(--sr-paper);box-shadow:0 6px 14px #70382909}
+#showroom .sr-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 40% 35%,#fff9ec 0%,#f4dfd3 62%,#e4bfb2)}
+#showroom .sr-stage::before{content:"";position:absolute;inset:81% 15% 1%;background:radial-gradient(ellipse closest-side,#62301f4a,#6f311e00);transform:rotate(-3deg);z-index:-1}
+#showroom .sr-cover{width:100%;border:0;display:block;aspect-ratio:1.12;padding:0;cursor:zoom-in}
+#showroom .sr-cover img,#showroom .sr-orbit img,#showroom .sr-orbit canvas{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 4px #62331c23);transition:transform .28s}
+#showroom .sr-cover img{transform:translateY(1%) scale(1.035)}
+#showroom .sr-cover:hover img,#showroom .sr-cover:focus-visible img{transform:scale(1.074)}
+#showroom .sr-cover span{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:27px;height:27px;background:#fffaf3cf;color:#753749;border-radius:50%;border:1px solid #fffb}
+#showroom .sr-cover svg{width:16px;height:16px}
+#showroom .sr-text{padding:15px 10px 13px;flex:1}
+#showroom h3{margin:0;font-size:clamp(21px,2vw,26px);font-weight:600;letter-spacing:-.02em;line-height:1.08}
+#showroom .sr-text p{color:#8a424a;font-size:12px;margin:5px 0 0;line-height:1.36;font-weight:600}
+#showroom .sr-buy{display:grid;gap:6px;padding:0 7px 5px;text-align:center}
+#showroom .sr-buy button{width:100%;display:flex;justify-content:center;background:linear-gradient(125deg,#983d54,#712036);color:white;border:1px solid #843648;border-radius:11px;font-weight:700;font-size:14px;padding:10px 6px;min-height:42px}
+#showroom .sr-buy button:enabled:hover{filter:brightness(1.11)}
+#showroom .sr-buy button:disabled{opacity:1;background:#f2e5dd;color:#693a44;border-color:transparent}
+#showroom .sr-buy .sr-owned:disabled{color:#376353;background:#e6eee4}
+#showroom .sr-buy small{font-size:11px;color:var(--sr-second);font-variant-numeric:tabular-nums}
+#showroom .sr-buy svg{width:16px;height:16px}
+#showroom .sr-note{font-size:12px;color:var(--sr-second);gap:5px;justify-content:center;text-align:center;line-height:1.5;margin:16px 5px 0}
+#showroom .sr-note svg{color:#176445;width:18px;height:18px}
+#showroom .sr-note:empty{display:none}
+#showroom #srBack{color:var(--sr-lip);font-weight:700;font-size:13px;margin:10px 0;padding-left:0;gap:4px}
+#showroom #srBack:hover{color:#b34c5e}
+#showroom .sr-inspect{display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(16px,3vw,34px);align-items:center}
+#showroom .sr-detailArt{border-radius:18px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0}
+#showroom .sr-detailArt::before{inset:72% 10% 11%}
+#showroom .sr-orbit{display:grid;align-items:center;min-width:0;min-height:0;touch-action:pan-y}
+#showroom .sr-orbit canvas{cursor:grab}
+#showroom .sr-orbit canvas:active{cursor:grabbing}
+#showroom .sr-arrows{gap:8px;justify-content:center;padding:2px 0 13px}
+#showroom .sr-arrows button{font-size:12px;color:var(--sr-ink);background:#fffcf7d4;border-radius:26px}
+#showroom .sr-arrows button:hover{background:#fff}
+#showroom .sr-arrows svg{width:18px;height:18px}
+#showroom .sr-spec{padding:13px 16px 13px 0}
+#showroom .sr-spec h3{font-size:clamp(29px,3vw,41px);margin-bottom:9px}
+#showroom .sr-spec strong{font-size:14px;color:var(--sr-lip)}
+#showroom .sr-spec p{font-size:14px;color:var(--sr-second);line-height:1.55}
+#showroom .sr-spec dl{margin:18px 0}
+#showroom .sr-spec dl>div{display:flex;align-items:center;gap:15px;justify-content:space-between;margin:0;border-top:1px solid var(--sr-rim);padding:12px 0}
+#showroom .sr-spec dl>div:last-child{border-bottom:1px solid var(--sr-rim)}
+#showroom .sr-spec dt{font-size:12px;color:var(--sr-second)}
+#showroom .sr-spec dd{font-size:13px;text-align:right;font-weight:700;margin:0}
+#showroom .sr-spec .sr-buy{padding:0}
+@media(max-width:900px){
+ #showroom{padding:20px 16px 15px}
+ #showroom .sr-catalog{gap:8px}
+ #showroom .sr-text{padding:10px 5px}
+ #showroom .sr-buy{padding:0 3px 4px}
+ #showroom .sr-cover span{width:24px;height:24px;top:5px;right:5px}
+ dialog:has(#showroom) #close{top:18px;right:14px}
+}
+@media(max-width:720px){
+ #showroom .sr-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #showroom .sr-cover{aspect-ratio:1.68}
+ #showroom .sr-cover img{transform:none}
+ #showroom .sr-cover:hover img,#showroom .sr-cover:focus-visible img{transform:scale(1.05)}
+ #showroom .sr-head{padding:0 42px 13px 0;gap:5px}
+ #showroom .sr-wallet{font-size:10px;line-height:1.22}
+ #showroom .sr-wallet strong{display:block;margin:1px 0 0;font-size:14px}
+ #showroom .sr-wallet svg{width:17px}
+ #showroom .sr-controls{margin:10px 0}
+ #showroom #shopTabs button{font-size:12px;min-width:0;padding:7px 10px;gap:5px}
+ #showroom .sr-count{font-size:11px}
+ #showroom .sr-inspect{grid-template-columns:1fr;gap:12px}
+ #showroom .sr-detailArt{min-height:0;grid-template-rows:auto auto}
+ #showroom .sr-orbit{height:clamp(132px,29dvh,265px)}
+ #showroom .sr-arrows{padding:0 0 8px}
+ #showroom .sr-spec{padding:0}
+ #showroom .sr-spec h3{font-size:26px}
+ #showroom .sr-spec dl{margin:10px 0}
+ #showroom .sr-spec dl>div{padding:9px 0}
+ #showroom .sr-spec p{margin:6px 0;font-size:12px}
+ #showroom .sr-spec strong{font-size:13px}
+ #showroom #srBack{margin:3px 0}
+}
+@media(max-width:500px){
+ dialog:has(#showroom){border-radius:18px;max-height:96dvh}
+ dialog:has(#showroom) #close{top:12px;right:10px;width:31px;height:31px;padding:4px}
+ #showroom{padding:13px 10px 10px}
+ #showroom h2{font-size:clamp(19px,6vw,27px)}
+ #showroom .sr-card{padding:5px;border-radius:15px}
+ #showroom h3{font-size:19px}
+ #showroom .sr-text p{font-size:10px}
+ #showroom .sr-buy button{font-size:12px;min-height:36px;padding:7px 4px}
+ #showroom .sr-buy small{font-size:10px}
+ #showroom .sr-note{font-size:11px;margin:10px 3px 0}
+ #showroom .sr-count{display:none}
+ #showroom #shopTabs{flex:1}
+ #showroom #shopTabs button{flex:1}
+ #showroom .sr-wallet svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ #showroom .sr-cover img{transition:none}
+}

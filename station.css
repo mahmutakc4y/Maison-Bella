@@ -1,0 +1,68 @@
+#world #sculpt{width:100%;height:100%;display:block;mask-image:none;pointer-events:none}
+#chairTools,#toolPrompt{position:absolute;z-index:3;display:flex;align-items:center;gap:10px;padding:13px 19px;border-radius:30px}
+#chairTools[hidden],#toolPrompt[hidden]{display:none!important}
+#chairTools{right:var(--pad);top:14px;background:#762f49;color:#fff3da}
+#chairTools kbd{background:#ffe0b324;border-radius:5px;padding:3px 7px;font:600 11px Manrope}
+#toolPrompt{left:55%;bottom:4%;transform:translateX(-50%);pointer-events:none;background:#28151eee;border:1px solid #ffebba66;color:#ffebd0;font-size:15px}
+body[data-chair] #kit{max-height:calc(100% - 99px);top:calc(50% + 26px)}
+body[data-chair] #tabs,body[data-chair] #products{display:none}
+body[data-chair] .heading h2{font-size:0}
+body[data-chair] .heading h2:before{content:'Elindeki ürün';font-size:24px}
+body[data-chair="tray"] #orbit,body[data-chair="tray"] #kit,body[data-chair="tray"] .dock,body[data-chair="moving"] #orbit,body[data-chair="moving"] #kit,body[data-chair="moving"] .dock{visibility:hidden;pointer-events:none}
+body[data-chair="moving"] main{pointer-events:none}
+body[data-chair="tray"] #brief{max-width:clamp(192px,18vw,285px)}
+body[data-chair="tray"] #finish{width:clamp(192px,18vw,285px)}
+body[data-chair] #kit{background:linear-gradient(150deg,#331b23ed,#23151be8)}
+body[data-chair] #brief .tasks{gap:2px}
+#brief .models{max-height:37vh;overflow:auto;padding:3px;scrollbar-width:thin}
+#brief .models img{aspect-ratio:1;object-fit:cover}
+@media(max-width:900px){
+ body[data-chair] #kit{top:auto;height:clamp(173px,25dvh,245px);display:grid;grid-template-rows:auto}
+ body[data-chair] #stage{bottom:clamp(173px,25dvh,245px)}
+ body[data-chair] .dock{bottom:calc(clamp(173px,25dvh,245px) + 6px)}
+ body[data-chair="tray"] #stage,body[data-chair="moving"] #stage{bottom:0}
+ #chairTools{top:auto;bottom:calc(clamp(173px,25dvh,245px) + 54px);padding:9px 13px;font-size:11px;right:10px}
+ #chairTools kbd{display:none}
+ body[data-chair="tray"] #chairTools{bottom:10px;right:50%;transform:translateX(50%)}
+ #toolPrompt{top:12%;bottom:auto;left:50%;white-space:nowrap;font-size:13px}
+ body[data-chair="tray"] #brief.open{max-width:254px}
+ body[data-chair="tray"] #finish{width:auto}
+ body[data-chair] #options{grid-column:1;grid-row:1}
+ body[data-chair] #brush{grid-column:2;grid-row:1}
+}
+
+/* Float the working controls over the same full-bleed salon camera. */
+body[data-chair] header{position:absolute;inset:0 0 auto;background:linear-gradient(#211219bd,#301e2733,transparent);border:none;pointer-events:none;height:var(--head)}
+body[data-chair] header>*{pointer-events:auto;text-shadow:0 1px 6px #230e13}
+body[data-chair] header .profile,body[data-chair] header nav{border:1px solid #ffead22e;background:#29171ee3;border-radius:40px;padding:3px 8px}
+body[data-chair] main{height:100dvh}
+body[data-chair] #stage{top:0}
+body[data-chair] #orbit{top:calc(var(--head) + 5px)}
+body[data-chair] #brief{top:calc(var(--head) + 8px);max-height:calc(100% - var(--head) - 104px)}
+body[data-chair] #chairTools{top:calc(var(--head) + 6px)}
+body[data-chair] #kit{max-height:calc(100% - var(--head) - 85px);top:calc(50% + (var(--head) + 54px)/2)}
+body[data-chair="moving"] header{pointer-events:none}
+body[data-chair="moving"] header>*{pointer-events:none}
+body[data-chair="tray"] #chairTools{background:#311b23e8}
+body[data-chair="tray"] #toolPrompt{bottom:2%;left:51%}
+body[data-chair="tray"] #brief .task{width:36px;height:36px}
+body[data-chair="tray"] #brief .tasks{gap:2px}
+body[data-chair="tray"] #brief{padding:17px}
+body[data-chair="tray"] #brief .task b{top:6px;left:6px}
+body[data-chair="tray"] #brief .task .dot{left:4px;top:4px}
+body[data-chair="tray"] #brief .task .meter{inset:0}
+@media(max-width:900px){
+ body[data-chair] #kit{top:auto;bottom:0}
+ body[data-chair] #chairTools{top:auto}
+ body[data-chair] #finish{top:calc(var(--head) + 8px)}
+ body[data-chair] #orbit{top:calc(var(--head) + 53px)}
+ body[data-chair="tray"] #brief:not(.open){padding:4px}
+ body[data-chair="tray"] #toolPrompt{top:calc(var(--head) + 95px);bottom:auto}
+ body[data-chair] header nav,body[data-chair] header .profile{padding:1px 2px}
+ body[data-chair] #brief.open:has(#photoWish){max-height:calc(100% - 172px)}
+}
+@media(max-width:385px){
+ body[data-chair] header .profile #gallery{display:none}
+}
+@media(max-height:640px) and (min-width:901px){body[data-chair] #brief{padding:12px}body[data-chair] #photoWish{width:68%}}
+

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#26191d">
+<title>Maison Bella • Kuaför ve Makyaj Simülatörü</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<div id="saveIssue" hidden role="alert">Kayıt alanı kapalı veya dolu. Son değişiklikler kaydedilemedi.</div>
+<div id="loading" role="status"><div class="brand">Maison <i>Bella</i></div><div id="status">Stüdyo hazırlanıyor</div><progress max="1" value="0"></progress></div>
+<div id="shop" hidden>
+ <div id="world"></div><div id="overObject" hidden></div>
+ <div class="storetop glass"><div class="marque"><button id="salonName" title="Dükkânın adını değiştir">Maison Bella</button><small id="shift"></small></div><button id="shopHelp" title="Nasıl oynanır?" data-icon="help"><span>Rehber</span></button><span id="condition"></span><button id="calendar" title="Ajanda">Ajanda</button><button title="Kasa defteri" id="funds"></button><button id="store" data-icon="brush">Ekipman & tadilat</button></div>
+ <div class="storebottom glass"><button id="wishPeek" title="Referans fotoğrafı" aria-label="Randevunun referans fotoğrafını göster"><img alt=""></button><div class="upNext"><small id="gear"></small><h3 id="shopName"></h3></div><button id="salonMusic" title="Müzik ve dükkân sesleri" data-icon="muted"></button><button id="angle" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla" data-icon="reset"></button><button id="tour" title="İçeri gir veya genel bakışa dön (V)">Dükkânı gez</button><button id="practice" data-icon="spark">Serbest</button><button id="work" class="primary"></button></div>
+ <div id="walkPad" aria-label="Dükkânda yürü">
+  <button class="glass" data-move="KeyW" aria-label="İleri" data-icon="arrow"></button>
+  <button class="glass" data-move="KeyA" aria-label="Sola" data-icon="arrow"></button>
+  <button class="glass" data-move="KeyS" aria-label="Geri" data-icon="arrow"></button>
+  <button class="glass" data-move="KeyD" aria-label="Sağa" data-icon="arrow"></button>
+ </div>
+ <div id="tourHelp" class="glass">WASD ile yürü · Sürükleyerek bak · F ile kullan</div>
+ <div id="cross"></div>
+ <div class="walking glass"><span id="walkText"></span><button id="skip" title="Animasyonu atla (Esc)">Atla →</button></div>
+</div><div id="salon"></div>
+<header>
+ <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M24 4C11 16 12 31 24 40C36 31 37 16 24 4ZM24 40C11 40 4 26 6 12C18 15 24 25 24 40C37 40 44 26 42 12C30 15 24 25 24 40ZM24 40Q6 42 1 24Q15 25 24 40Q33 25 47 24Q42 42 24 40Z"/></svg>Maison <i>Bella</i></div>
+ <nav><button id="career" class="active" data-icon="book">Randevu</button><button id="free" data-icon="spark">Serbest</button></nav>
+ <div class="profile"><button id="home" title="Dükkâna dön">Dükkân</button><button id="wallet" title="Salonum" data-icon="coin"><span>0</span></button><button id="gallery" title="Portfolyo" data-icon="image"></button><button id="music" title="Müzik ve ses" data-icon="muted"></button><button id="wandToggle" title="Fırça görünümü (F)" data-icon="brush"></button><button id="help" title="Nasıl oynanır?" data-icon="help"></button></div>
+</header>
+<main>
+ <div id="stage"><canvas id="art" width="1254" height="1254" aria-label="Makyaj için müşterinin yüzünde fırçayı sürükle"></canvas><canvas id="sculpt" width="1254" height="1254" hidden></canvas><canvas id="guide" width="1254" height="1254"></canvas><svg id="outlines" aria-hidden="true"><path id="twinEdge"/><path id="primaryEdge"/></svg><canvas id="loupe" width="340" height="340" hidden></canvas><div id="ring"><canvas id="wand" width="380" height="887"></canvas></div><div id="split"><span>Önce</span><span>Sonra</span><b data-icon="compare"></b></div></div>
+ <div class="glass" id="orbit"><button id="turnLeft" title="Sola çevir (Q)" data-icon="left"></button><button id="straight" title="Tam karşıya dön (0)">3B · 0°</button><button id="turnRight" title="Sağa çevir (E)" data-icon="right"></button><button id="turnMode" title="Yüzü sürükleyerek döndür (R)" data-icon="orbit"></button><button id="lens" title="Hassas büyüteç (M)" data-icon="lens"></button></div>
+ <aside id="brief" class="glass"></aside>
+ <section id="kit" class="glass">
+  <div class="heading"><h2>Makyaj çantası</h2><div><button id="layers" title="Makyaj katmanları" data-icon="layers"></button><button id="reset" data-icon="reset" title="Tüm görünümü sıfırla"></button></div></div>
+  <div id="tabs"><button id="basic">Klasik</button><button id="detail" data-icon="spark">Detay</button></div><div id="products"></div>
+  <div id="options"></div>
+  <div id="brush">
+   <div id="tipHolder"><button id="tipPick" title="Fırça ucu ve sertliği">Uç seç ▾</button><input aria-label="Fırça boyutu" type="range" id="radius" min="4" max="142" value="39"><output></output></div>
+   <label for="flow"><span data-icon="drop">Yoğunluk</span><input type="range" id="flow" min="5" max="100" value="75"><output></output></label>
+   <label for="speed"><span>Hassasiyet</span><input id="speed" type="range" min="10" max="100" value="85"><output></output></label><div id="helpers"><button id="sym" title="İki tarafa aynı anda uygula" data-icon="mirror">Simetri</button><button id="lock" title="Hedef bölgede kal" data-icon="lock">Sınırla</button><button id="blend" title="Seçili ürünü yumuşat (B)" data-icon="blend">Dağıt</button><button id="erase" title="Seçili ürünü sil" data-icon="erase">Silgi</button></div>
+  </div>
+ </section>
+ <div class="dock glass"><button id="undo" title="Geri al (Ctrl+Z)" data-icon="undo"></button><button id="redo" title="Yinele (Ctrl+Y)" data-icon="redo"></button><em></em><button id="hint" title="Uygulama alanını göster (H)" data-icon="target"></button><button id="eyes" title="Gözleri kapat (G)" data-icon="eye"></button><button id="compare" title="Öncesi ve sonrası" data-icon="compare">Önce / Sonra</button><em></em><button id="out" title="Uzaklaştır" data-icon="minus"></button><button id="zoom" title="Yüze odaklan">1×</button><button id="in" title="Yakınlaştır" data-icon="plus"></button><button id="pan" title="Görüntüyü taşı (Boşluk)" data-icon="hand"></button></div>
+ <button id="finish" class="primary" data-icon="arrow">Görünümü bitir</button>
+ <button id="sampleHint" class="glass" hidden>Ton almak için yüze dokun · İptal</button>
+ <div id="tip" role="status"></div>
+</main>
+<dialog id="dialog"><button id="close" data-icon="x" title="Kapat"></button><article></article></dialog>
+<script>const assets=/* IMAGES */{};document.currentScript.remove();</script>
+<script>/* THREE */</script><script>/* SCRIPT */</script>
+</body></html>

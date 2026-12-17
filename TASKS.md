@@ -25,3 +25,13 @@ Tek parça `index.html` dosyasını bozmadan modüler yapıya bölmek için sır
 - [x] **15. Dükkan radyosu ve modüler müzik motoru**: Resepsiyon tezgâhına tıklanabilir 3B retro radyo (`src/world.js`), etkileşim ipucu, çal/duraklat, önceki/sonraki parça, ses seviyesi ve 7 parçalık çalma listesi içeren mini radyo paneli (`src/ui.js`) ile `assets/music/` MP3 desteğine hazır 7 farklı tarzda Web Audio API sentez döngüsü (`src/audio.js`).
 - [x] **16. Müşteri düşünce kutusu (thought bubble)**: Makyaj/koltuk ekranına müşterinin otururken ipucu veren, makyaj sırasında doğru renk/ürün, yanlış ürün, yanlış ton ve abartılı/taşan uygulamalara anlık Türkçe tepkiler gösteren düşünce kutusu (`src/data.js`, `src/paint.js`, `src/ui.js`).
 - [x] **17. Kasa ve para üstü mini oyunu**: Randevu bitişinde rastgele Kart (POS cihazı / temassız kart okutma) veya Nakit (kasa çekmecesinde tıklanabilir 200, 100, 50, 20, 10, 5, 1 ₺ banknot ve madeni para ile para üstü tamamlama, müşteri uyarısı ve kasa defterine işleme) ödeme aşaması (`src/ui.js`, `src/main.js`).
+
+## Paket 3 — Bakım, makyaj ve 3B müşteri modelleri
+
+- [x] **18. Cilt bakımı** — Köpük, durulama, nemlendirici, müşteri tepkileri ve uygun makyaj puanına en fazla %6 katkı (`a40b30a`).
+- [x] **19. Kaş alma** — Cımbızla tek kıl, iple şerit halinde temizlik ve doğal kaş çizgisinde uyarı (`78653fc`).
+- [x] **20. Maskara** — Kıvrımlı kirpikler, katmanlı hacim ve göz kapağında hafif leke (`219bb69`).
+- [x] **21. Müşteri çeşitliliği** — Disko ve palyaço istekleri, konser ve kamera çekimi için gelen erkek müşteriler ve özel diyaloglar (`51832f4`).
+- [x] **22. 3B kafa modelleri** — Kadın ve erkek GLB modelleri, ikinci UV kanalına raycast ile boyama ve yükleme hatasında eski yüz (`dae0d15`).
+
+Her fazda JavaScript sözdizimi ve Edge/WebGL çalışma kontrolleri geçti. Önden dudak, 55° yandan yanak, kayıtlı işlemleri yeniden oynatma, geri alma/yineleme ve GLB yükleme hatası sınandı. Kadın GLB dosyasında morph target bulunmadığı için göz kırpma ve gülümseme mevcut prosedürel mimiklerle çalışıyor.

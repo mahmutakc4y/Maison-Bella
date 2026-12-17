@@ -1,8 +1,9 @@
 import {
  $, $$, S, clamp, assets, faces, products, commissions, baseIndex, loadCast,
- key, defaults, avatarFields, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
+ key, defaults, serviceNames, avatarFields, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
 } from './data.js';
 import { tone, initAudioControls } from './audio.js';
+import { openService } from './services.js';
 import { station, makeRoom } from './world.js';
 import {
  sculpture, initSculpture, turnFace, setOrbitMode, visiblePhoto,
@@ -20,7 +21,7 @@ import {
  toast, modal, active, confirmChange, showTray, productList,
  hideGuide, showGuide, options, sliders, toolsUI, progress, wallet, clientUI,
  bookEntry, slot, jobNumber, payout, prestigeIncome, settle, updateClock, evening,
- visitor, pastGuest, showroom, idealPhoto, initUIControls, reactClientThought, checkoutPanel
+ visitor, serviceFor, maxPrice, pastGuest, showroom, idealPhoto, initUIControls, reactClientThought, checkoutPanel
 } from './ui.js';
 
 let save;
@@ -164,10 +165,11 @@ function shopRefresh(){
  $('#wishPeek img').src=idealPhoto||assets[faces[f.request[0]].key];
  $('#wishPeek').setAttribute('aria-label',f.name+' için referans fotoğrafı');
  $('#funds').textContent=save.coins+' ₺';
- $('#shopName').textContent=f.name+' · '+job()[1];
+ const order=serviceFor();
+ $('#shopName').textContent=f.name+' · '+(order?.name||job()[1]);
  updateClock();
  $('#work').textContent=save.inChair?'Koltuğa dön':'Müşteriyi al';
- $('#gear').textContent=save.shop.tools?'Profesyonel set':'Yıpranmış set';
+ $('#gear').textContent=order?.detail||(save.shop.tools?'Profesyonel set':'Yıpranmış set');
  const improvements=Object.keys(save.shop).length;
  $('#condition').innerHTML='<b>'+improvements+' / '+upgrades.length+'</b> yenileme<span>'+upgrades.map((u,i)=>'<i class="'+(i<improvements?'full':'')+'"></i>').join('')+'</span>';
 }
@@ -184,7 +186,7 @@ function enterRoom(){
   host.style.backgroundImage='linear-gradient(#26191d52,#26191d9d),url('+assets.salon+')';
   host.innerHTML='<section class="glass"><h2>Salon açık</h2><p>3B dükkân için tarayıcının donanım hızlandırmasını açıp oyunu yeniden yükle. Şimdi müşteri kabul edebilir ve makyaj yapabilirsin.</p></section>'
  }
- shopRoom?.show(job()[0],save.inChair);
+ shopRoom?.show(job()[0],save.inChair&&!save.service);
  if(save.closing)evening()
 }
 function runWalk(enter,index,cash,name=visitor().name){
@@ -237,6 +239,45 @@ $('#reset').onclick=()=>{
  confirmChange('Görünüm sıfırlansın mı?','Tüm ürünler, küpeler ve saç modeli sıfırlanır. Bu işlemi geri alabilirsin.',()=>{commit({type:'clear'});options();dialog.close()});
 };
 
+function takePayment(money,rating,ticket,finalize){
+ station?.leave();
+ walking=true;skipWalk=null;
+ $('#shop').hidden=false;$('#shop').classList.add('moving','paying');
+ $('#overObject').hidden=true;
+ checkoutPanel({money,rating,ticket,onComplete:(method,received)=>{
+  $('#shop').classList.remove('paying');
+  finalize(method,received);
+ }})
+}
+function serve(order,makeup){
+ if($('#shop').classList.contains('inside'))$('#tour').click();
+ station?.leave();$('#shop').hidden=false;
+ save.inChair=true;
+ save.service??={kind:order.kind,step:0,color:0,shape:0,finish:0,makeup};
+ persist();
+ const guest=visitor(),ticket=save.round;
+ openService(order,guest.name,enterRoom,(quality,depart)=>{
+  const combo=save.service.makeup;
+  const rating=combo?Math.round((combo.rating+quality)/2):quality;
+  const bonus=rating>=93?(combo?40:25):rating>=72?(combo?24:12):0;
+  const extra=combo?.bonus||0;
+  const money=payout(jobNumber(),rating)+bonus+extra;
+  const stars=rating>=93?3:rating>=72?2:rating>=45?1:0;
+  modal('<h2>'+order.name+' · %'+rating+'</h2><p>'+guest.name+' · '+order.detail+'</p>'+
+   (combo?'<p>Makyaj %'+combo.rating+' · Saç %'+quality+'</p>':'')+
+   '<p>Bahşiş '+bonus+' ₺'+(extra?' · Ek istek '+extra+' ₺':'')+'</p><h3>Toplam '+money+' ₺</h3><button class="primary" id="servicePay">Ödemeye geç</button>');
+  let paying=false;
+  $('#servicePay').onclick=()=>{
+   if(paying||ticket!==save.round)return;
+   paying=true;dialog.close();depart();
+   takePayment(money,rating,ticket,(method,received)=>{
+    if(!settle(received,rating,extra,stars,method,bonus))return;
+    runWalk(false,guest.request[0],received,guest.name)
+   })
+  }
+ })
+}
+
 $('#finish').onclick=()=>{
  if(station?.busy)return;
  hideGuide();
@@ -244,17 +285,24 @@ $('#finish').onclick=()=>{
  const scores=progress()||[],rating=Math.round(100*scores.reduce((a,b)=>a+(done(b)?1:b),0)/(scores.length||1));
  const stars=rating>=93?3:rating>=72?2:rating>=45?1:0;
  const bonus=earned()&&rating>=72?25:0;
- const money=bonus+payout(jobNumber(),rating),ticket=save.round,prestige=prestigeIncome(jobNumber(),rating);
+ const combo=!save.mode&&shopRoom&&serviceFor()?.kind==='combo';
+ const money=bonus+payout(jobNumber(),rating,true),ticket=save.round,prestige=prestigeIncome(jobNumber(),rating);
  const copy=save.mode?'Serbest stil':stars===3?'“Tam hayal ettiğim gibi oldu!”':stars===2?'“Çok güzel, birkaç küçük dokunuş daha olabilir.”':'“İsteklerime bir kez daha bakabilir miyiz?”';
  modal('<h2>'+actorName()+' <i>• '+(save.mode?'Serbest':job()[1])+'</i></h2><img class="result" src="'+photo(630)+'" alt="Son görünüm">'+
  (save.mode?'':'<div class="row"><h2 class="gold" style="margin:12px 0 0">'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'</h2><b>%'+rating+' memnuniyet</b><b>+'+money+' ₺</b></div>')+
- '<p>'+copy+(!save.mode&&prestige?' <b>Prestij geliri olarak '+prestige+' ₺ dahil.</b>':'')+(bonus?' <b>Ek istek için 25 ₺ dahil.</b>':'')+'</p>'+report(scores)+'<button id="sheet" class="secondary">'+icon('compare')+' Önce / Sonra fotoğrafını indir</button><div class="actions"><button id="back" class="secondary">Düzenle</button><button id="export" class="secondary">'+icon('download')+' PNG indir</button><button class="primary" id="next">'+(save.mode?'Portfolyoya ekle':'Ödemeye geç')+'</button></div>');
+ '<p>'+copy+(!save.mode&&prestige?' <b>Prestij geliri olarak '+prestige+' ₺ dahil.</b>':'')+(bonus?' <b>Ek istek için 25 ₺ dahil.</b>':'')+'</p>'+report(scores)+'<button id="sheet" class="secondary">'+icon('compare')+' Önce / Sonra fotoğrafını indir</button><div class="actions"><button id="back" class="secondary">Düzenle</button><button id="export" class="secondary">'+icon('download')+' PNG indir</button><button class="primary" id="next">'+(save.mode?'Portfolyoya ekle':combo?'Kuaföre geç':'Ödemeye geç')+'</button></div>');
  wireReport();$('#export').onclick=download;$('#back').onclick=()=>dialog.close();
  $('#next').onclick=()=>{
   if(ticket!==save.round||!dialog.open)return;
   if(save.mode){
    archive(null);dialog.close();tone(523);tone(659,.12);tone(784,.25);
    return toast('Portfolyona eklendi.');
+  }
+  if(combo){
+   dialog.close();
+   archive(rating);
+   if(eyesClosed)setEyes(false);
+   return serve(serviceFor(),{rating,bonus})
   }
   const departing=job()[0],departName=actorName();
   const result=photo(512);
@@ -266,14 +314,7 @@ $('#finish').onclick=()=>{
   };
   if(money<=0){dialog.close();finalize('');return}
   dialog.close();
-  station?.leave();
-  walking=true;skipWalk=null;
-  $('#shop').hidden=false;$('#shop').classList.add('moving','paying');
-  $('#overObject').hidden=true;
-  checkoutPanel({money,rating,ticket,onComplete:(method,received)=>{
-   $('#shop').classList.remove('paying');
-   finalize(method,received);
-  }});
+  takePayment(money,rating,ticket,finalize);
  };
 };
 $('#gallery').onclick=()=>{
@@ -291,7 +332,7 @@ $('#wallet').onclick=()=>{
  const recent=save.ledger.filter(e=>e.type==='service').slice(0,16);
  if(recent.length)$('article').insertAdjacentHTML('beforeend','<div class="line"></div><h3>Son randevular</h3><div class="records">'+recent.map(e=>{
   const who=pastGuest(e),n=e.rating>=93?3:e.rating>=72?2:e.rating>=45?1:0;
-  return '<div class="record"><img alt="" src="'+assets[faces[who.request[0]].key]+'"><span>'+who.name+'<small>'+who.request[1]+'</small></span><b>%'+e.rating+'</b><strong>'+'★'.repeat(n)+'☆'.repeat(3-n)+'</strong></div>'
+  return '<div class="record"><img alt="" src="'+assets[faces[who.request[0]].key]+'"><span>'+who.name+'<small>'+(serviceNames[e.service]||who.request[1])+'</small></span><b>%'+e.rating+'</b><strong>'+'★'.repeat(n)+'☆'.repeat(3-n)+'</strong></div>'
  }).join('')+'</div>');
  $$('.styles button').filter(b=>dialog.contains(b)).forEach((b,i)=>b.onclick=()=>{save.light=i;wallet();persist();$('#wallet').click()});
  if(cost)$('#buy').onclick=()=>{bookEntry("light",-cost);save.rank++;save.light=save.rank;wallet();persist();tone(880);$('#wallet').click()};
@@ -300,14 +341,16 @@ $('#help').onclick=()=>modal('<h2>Stüdyo rehberi</h2><p><b>1. Müşteriyi dinle
 
 $('.marque').prepend($('header .brand svg').cloneNode(true));
 $('#wishPeek').onclick=()=>{
- const f=visitor();
- modal('<h2>'+f.name+' <i>· '+f.request[1]+'</i></h2><img class="result referenceFull" alt="Referans fotoğrafı" src="'+idealPhoto+'"><div class="row"><b>'+hours[slot()]+'</b><b>En fazla '+(payout(jobNumber())+25)+' ₺</b></div><button id="acceptGuest" class="primary">'+$('#work').textContent+'</button>');
+ const f=visitor(),order=serviceFor();
+ modal('<h2>'+f.name+' <i>· '+(order?order.name+' · '+order.detail:f.request[1])+'</i></h2><img class="result referenceFull" alt="Referans fotoğrafı" src="'+idealPhoto+'"><div class="row"><b>'+hours[slot()]+'</b><b>En fazla '+maxPrice(jobNumber())+' ₺</b></div><button id="acceptGuest" class="primary">'+$('#work').textContent+'</button>');
  $('#acceptGuest').onclick=()=>{dialog.close();$('#work').click()}
 };
 
 $('#skip').onclick=()=>skipWalk?.();
 $('#work').onclick=()=>{
- if(save.closing||walking)return;
+ if(save.closing||walking||$('#service'))return;
+ const order=serviceFor();
+ if(shopRoom&&order&&(order.kind!=='combo'||save.service))return serve(order);
  if(save.inChair){$('#shop').hidden=true;save.mode=0;start();station?.open(true)}
  else runWalk(true,job()[0])
 };

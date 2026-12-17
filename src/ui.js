@@ -1,6 +1,6 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
- upgrades, hours, contracts, lightFilters, themes, costs, icons, icon,
+ upgrades, hours, contracts, salonStock, serviceBrief, serviceNames, lightFilters, themes, costs, icons, icon,
  hardness, order, art, dialog, brief, stage, ring, opts, visitCache, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies
 } from './data.js';
 import {
@@ -273,6 +273,7 @@ function tipPanel(){
 function bookEntry(type,amount,rating=0,bonus=0,payment=''){
  save.coins+=amount;
  const entry={type,amount,rating,bonus,round:save.round,job:jobNumber()};
+ if(type==='service'&&save.service)entry.service=save.service.kind;
  if(payment)entry.payment=payment;
  save.ledger.unshift(entry);
  save.ledger.length=Math.min(96,save.ledger.length)
@@ -284,9 +285,9 @@ function tillPanel(day=currentDay()){
  const bill=e=>{
   const info=pastGuest(e),[index,title]=info.request,client=customerData(info);
   const service=e.type==='service';
-  const caption=service?client.name+' · '+title:e.type==='challenge'?'Gün sonu primi':e.type==='light'?'Salon ışığı':expenseNames[e.type]||upgrades.find(a=>a[0]===e.type)?.[1]||'Ekipman';
+  const caption=service?client.name+' · '+(serviceNames[e.service]||title):e.type==='challenge'?'Gün sonu primi':e.type==='light'?'Salon ışığı':expenseNames[e.type]||upgrades.find(a=>a[0]===e.type)?.[1]||'Ekipman';
   const payTag=e.payment==='card'?' · Kart':e.payment==='cash'?' · Nakit':'';
-  return '<div class="row bill"><span>'+caption+(service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+payTag+'</small>':'')+'</span><b class="'+(e.amount<0?'outgoing':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
+  return '<div class="row bill"><span>'+caption+(service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+(e.tip?' · Bahşiş '+e.tip+' ₺':'')+payTag+'</small>':'')+'</span><b class="'+(e.amount<0?'outgoing':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
  };
  modal('<h2>Kasa defteri</h2><div class="row"><b>Bakiye</b><h3 class="gold">'+save.coins.toLocaleString('tr-TR')+' ₺</h3></div>'+
  '<div class="row daybar"><button id="lastDay" aria-label="Önceki gün" '+(!day||!save.ledger.some(e=>dayOf(e.round)<day)?'disabled':'')+'>'+icon('left')+'</button><b>Gün '+(day+1)+'</b><button id="laterDay" aria-label="Sonraki gün" '+(day>=currentDay()?'disabled':'')+'>'+icon('right')+'</button></div>'+
@@ -312,12 +313,33 @@ function planner(){
   save.plan={day,deal:0,order:[]}
  }
  while(save.plan.order.length<capacity())save.plan.order.push((4*day+save.plan.order.length)%requests.length);
- return save.plan
+ const plan=save.plan;
+ plan.services??={};
+ const free=()=>plan.order.slice(slot()+Number(!!(save.inChair||save.booking.length))).filter(n=>!plan.services[n]);
+ // Assign new services once, leaving accepted and reordered bookings intact.
+ const assign=kind=>{
+  if(Object.values(plan.services).includes(kind))return;
+  const id=free()[0];
+  if(id!==undefined)plan.services[id]=kind
+ };
+ if(save.rooms.wash)assign('hair');
+ if(save.rooms.nails)assign('nails');
+ if(save.rooms.wash&&free().length>1)assign('combo');
+ return plan
 }
 function jobNumber(){return planner().order[slot()]}
+export function serviceFor(id=jobNumber()){
+ const kind=planner().services[id];
+ return kind?serviceBrief(kind,currentDay(),id):null
+}
 function entries(day){return save.ledger.filter(e=>dayOf(e.round)===day)}
 function dailyOffer(deal){
- const offer=contracts[deal];
+ let offer=contracts[deal];
+ if(deal===1&&(save.rooms.wash||save.rooms.nails)){
+  // A stand-alone appointment has no makeup commission to complete.
+  offer={...offer,detail:'3 ek isteği tamamla. Tek başına kuaför veya manikürde %93 uyum da sayılır.',
+   success:e=>e.bonus>0||(['hair','nails'].includes(e.service)&&e.rating>=93)}
+ }
  return save.shop?.trophy?{...offer,amount:offer.amount+40}:offer
 }
 function dayScore(day=currentDay(),deal=planner().deal){
@@ -325,7 +347,7 @@ function dayScore(day=currentDay(),deal=planner().deal){
  const services=items.filter(e=>e.type==='service').reverse();
  const total=services.reduce((n,e)=>n+e.amount,0);
  const spent=items.reduce((n,e)=>n+Math.max(0,-e.amount),0);
- const tips=services.reduce((n,e)=>n+e.bonus,0);
+ const tips=services.reduce((n,e)=>n+e.bonus+(e.tip||0),0);
  const progress=services.filter(offer.success).length;
  const reward=items.find(e=>e.type==='challenge')?.amount||0;
  return {offer,services,total,spent,tips,progress,reward,net:total-spent+reward}
@@ -335,23 +357,33 @@ function prestigeIncome(index,rating=100,count=visitor(index).request[3].length)
  const decor=rating>=72?furniture.filter(item=>save.decor[item.key]).length+(save.rooms.lounge?5:0):0;
  return decor+(s.espresso&&rating>=80?8:0)+(s.cabinet&&count>=4&&rating>=72?15:0)+(s.camera&&rating>=95?20:0)
 }
-function payout(index,rating=100){
+export function maxPrice(id){
+ return payout(id)+(serviceFor(id)?.kind==='combo'?65:25)
+}
+function payout(index,rating=100,makeupOnly=false){
  const quality=clamp(rating/100);
+ const kind=makeupOnly?null:serviceFor(index)?.kind;
+ if(kind==='hair'||kind==='nails'){
+  const base=kind==='hair'?138:108;
+  return Math.round(base*quality**1.4*(1+save.rank*.15)*multiplier())+prestigeIncome(index,rating,0)
+ }
  const count=visitor(index).request[3].length;
- const gross=(22+count*10)*quality**1.75;
+ const gross=(22+count*10+(kind==='combo'?145:0))*quality**1.75;
  return Math.round(gross*(1+save.rank*.15)*multiplier())+prestigeIncome(index,rating,count)
 }
-function settle(money,rating,bonus,stars,payment=''){
+function settle(money,rating,bonus,stars,payment='',tip=0){
  const day=currentDay();
  if(save.ledger.some(e=>e.round===save.round&&e.type==='service'))return false;
- bookEntry('service',money,rating,bonus,payment);save.stars+=stars;
- const record=requests[jobNumber()][1];save.records[record]=Math.max(save.records[record]||0,rating);
+ bookEntry('service',money,rating,bonus,payment);
+ if(tip)save.ledger[0].tip=tip;
+ save.stars+=stars;
+ const record=serviceNames[save.service?.kind]||requests[jobNumber()][1];save.records[record]=Math.max(save.records[record]||0,rating);
  if(slot()===capacity()-1){
   const {offer,progress,reward}=dayScore();
   if(progress>=offer.target&&!reward)bookEntry('challenge',offer.amount);
   save.closing={day,deal:planner().deal}
  }
- save.round++;save.booking=[];save.inChair=false;
+ delete save.service;save.round++;save.booking=[];save.inChair=false;
  persist();return true
 }
 function displayHour(){return save.closing?4:slot()}
@@ -377,23 +409,24 @@ function schedulePanel(){
  const today=planner(),score=dayScore(),ready=!save.inChair&&!save.booking.length;
  const row=(id,i)=>{
   const info=visitor(id),[idx,title]=info.request,client=customerData(info),active=slot()===i;
+  const service=serviceFor(id);
   const receipt=score.services.find(e=>e.round===save.round-slot()+i);
-  const tag=i<slot()?(receipt?'%'+receipt.rating+' · '+receipt.amount+' ₺':'Tamamlandı'):(active?(ready?'Sırada':'Koltukta'):'En fazla '+(payout(id)+25)+' ₺');
-  return '<div class="booking'+(active?' current':'')+'"><time>'+hours[i]+'</time><img alt="" src="'+assets[client.key]+'"><div><b>'+client.name+'</b><small>'+title+'</small></div>'+
+  const tag=i<slot()?(receipt?'%'+receipt.rating+' · '+receipt.amount+' ₺':'Tamamlandı'):(active?(ready?'Sırada':'Koltukta'):'En fazla '+maxPrice(id)+' ₺');
+  return '<div class="booking'+(active?' current':'')+'"><time>'+hours[i]+'</time><img alt="" src="'+assets[client.key]+'"><div><b>'+client.name+'</b><small>'+(service?service.name+' · '+service.detail:title)+'</small></div>'+
    (i>slot()&&ready?'<button class="secondary" data-first="'+i+'" title="'+client.name+' için randevuyu öne al">Öne al</button>':'<em>'+tag+'</em>')+
    ''+'</div>'
  };
  modal('<h2>Ajanda <i>· Gün '+(today.day+1)+'</i></h2>'+showTarget(score)+
  ((!slot()&&ready)?'<button class="secondary" id="changeDeal">Günün hedefini seç</button>':'')+
  '<div id="daySlots">'+today.order.map(row).join('')+'</div>'+
- '<div class="row"><small>'+visitor().name+' için tam puanla '+payout(jobNumber())+' ₺<br>Ek istek +25 ₺</small><button class="primary" id="appointment">'+$('#work').textContent+'</button></div>');
+ '<div class="row"><small>'+visitor().name+' için en fazla '+maxPrice(jobNumber())+' ₺</small><button class="primary" id="appointment">'+$('#work').textContent+'</button></div>');
  $$('[data-first]').forEach(el=>el.onclick=()=>makeFirst(+el.dataset.first));
  if($('#changeDeal'))$('#changeDeal').onclick=()=>chooseContract();
  $('#appointment').onclick=()=>{dialog.close();$('#work').click()}
 }
 function chooseContract(){
  if(slot()||save.inChair||save.booking.length)return;
- modal('<h2>Günün hedefi</h2><p>İlk müşteri koltuğa oturana kadar hedefini değiştirebilirsin. Başarırsan dördüncü randevudan sonra primi alırsın.</p>'+
+ modal('<h2>Günün hedefi</h2><p>İlk müşteri koltuğa oturana kadar hedefini değiştirebilirsin. Başarırsan son randevudan sonra primi alırsın.</p>'+
  contracts.map((_,i)=>'<button class="deal" data-deal="'+i+'">'+showTarget({offer:dailyOffer(i),progress:0})+'<span>'+(planner().deal===i?'Seçildi':'Seç')+'</span></button>').join('')+
  '<button id="backDiary" class="secondary">Ajandaya dön</button>');
  $$('[data-deal]').forEach((el,i)=>{active(el,planner().deal===i);el.onclick=()=>{
@@ -411,7 +444,7 @@ function evening(){
   return '<div><img alt="" src="'+assets[client.key]+'"><small>'+client.name+'</small><b>%'+e.rating+'</b></div>'
  }).join('');
  modal('<h2>Gün '+(day+1)+' <i>· Kapanış</i></h2><div class="dayGuests">'+people+'</div>'+
- showTarget(score)+line('Hizmet geliri',total-tips)+line('Ek istekler',tips)+line('Gün sonu primi',reward)+line('Harcamalar',-spent)+
+ showTarget(score)+line('Hizmet geliri',total-tips)+line('Ek istekler ve bahşişler',tips)+line('Gün sonu primi',reward)+line('Harcamalar',-spent)+
  '<div class="row dayNet"><h3>Net kazanç</h3><h2 class="gold">'+net+' ₺</h2></div><button class="primary" id="openTomorrow">Yeni güne başla '+icon('arrow')+'</button>');
  const nextDay=()=>{
   if(dialog.open||!save.closing)return;
@@ -1097,6 +1130,12 @@ function modelCard(item){
 }
 function supplyList(){
  const rows=[];
+ for(const [key,[name,cost]] of Object.entries(salonStock)){
+  if(!save.rooms[['polish','acetone'].includes(key)?'nails':'wash'])continue;
+  const level=levels(key);
+  rows.push({name,info:level.stock?'Kalan %'+percent(level.stock):'Tükendi',priority:level.stock,
+   actions:[{label:'Doldur',cost,type:'stock',disabled:level.stock>=100,buy(){level.stock=100}}]})
+ }
  supplies.forEach((spec,k)=>{
   if(!spec.tool)return;
   const level=levels(k);

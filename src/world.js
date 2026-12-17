@@ -978,7 +978,7 @@ function salonHair(T,head,index,base,{group,mesh,oval,profile,studio=false}){
    if(dye)m.color.lerp(new T.Color(dye),.72)
   }
  }
- style(0);tint(null);return {style,tint,down,materials}
+ style(0);tint(null);return {style,tint,up,down,materials}
 }
 
 // Articulated salon customers. Local Y is up and +Z is the direction of travel.
@@ -1608,11 +1608,24 @@ function makeRoom(host){
  }
  function beginPayment(bills,money,select,arrived,ready){
   transaction={money,select,ready,focused:false};
-  resize();animating=true;closingIn=false;
-  const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?160:3000;
+  animating=true;closingIn=false;resize();
+  const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?160:route?6100:3000;
   function approach(now){
    const t=clamp((now-start)/duration),step=clamp((t-.26)/.74);
-   if(t<.26)actor.move(1-t*.32/.26,false);
+   if(route){
+    const rise=clamp(t/.12),travel=clamp((t-.12)/.88);
+    const distance=travel*route.length;
+    const segment=route.path.find(part=>distance<=part.end)||route.path.at(-1);
+    const {a,b,start,end,yaw,previous}=segment;
+    const f=clamp((distance-start)/(end-start));
+    if(rise<1)actor.move(1-rise*.32,false);
+    else actor.move(.09+.59*((travel*2)%1),true);
+    person.position.lerpVectors(a,b,f);
+    person.position.y=route.seatY+rise*(.941-route.seatY);
+    const turn=clamp((distance-start)*3+rise-1);
+    person.rotation.y=(previous+(yaw-previous)*turn)*clamp((1-t)*18);
+    if(t>=1)route=null
+   }else if(t<.26)actor.move(1-t*.32/.26,false);
    else{
     actor.move(.68-step*.59,false);
     person.position.x=step*3.13;
@@ -1722,9 +1735,62 @@ function makeRoom(host){
    }
   });
  }
+ let serviceView=null,route=null;
+ const serviceCamera=new T.PerspectiveCamera(40,1,.008,14);
+ function serviceSeat(kind){
+  const nails=kind==='nails';
+  actor.move(1,true);
+  person.position.set(...(nails?[2.26,.568,7.1]:[-3.66,.679,7.33]));
+  person.rotation.y=nails?Math.PI/2:Math.PI;
+  actor.spine.rotation.set(nails?.1:-.18,0,0);
+  actor.head.rotation.set(0,0,0);
+  actor.cape.visible=!nails;
+  person.updateMatrixWorld(true);
+  if(nails)for(const l of actor.limbs){
+   l.hand.visible=false;
+   l.arm.rotation.set(-.47,0,-l.s*.32);
+   l.elbow.rotation.set(-1.09,0,0)
+  }
+  const effects=group(scene);
+  const cameraAt=(eye,target,fov)=>{
+   const aspect=host.clientWidth/host.clientHeight;
+   serviceCamera.aspect=aspect;
+   serviceCamera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)/Math.min(1,aspect*1.15))*180/Math.PI;
+   serviceCamera.position.set(...eye);serviceCamera.lookAt(...target);
+   serviceCamera.updateProjectionMatrix();serviceCamera.updateMatrixWorld()
+  };
+  serviceView=()=>nails?cameraAt([3.95,1.65,6.2],[2.5,1,7.1],48):cameraAt([-3.1,1.72,5.82],[-3.66,1.22,7.4],50);
+  resize();
+  return {T,effects,group,box,rod,oval,mesh,draw,cameraAt,camera:serviceCamera,actor,hair:sculpture.hair,
+   zoom(fn){serviceView=fn;draw()},
+   leave(pay){
+    dispose(effects);serviceView=null;
+    for(const l of actor.limbs)l.hand.visible=true;
+    if(pay){
+     // Follow the door centres before turning down the main aisle to the till.
+     route={seatY:person.position.y,path:[],length:0};
+     let a=person.position.clone(),previous=person.rotation.y;
+     const x=nails?3:-3;
+     for(const [u,z] of [[x,5.96],[x,4.12],[.65,4.12],[.65,.84],[3.13,.994]]){
+      const b=new T.Vector3(u,.941,z),start=route.length;
+      const angle=Math.atan2(u-a.x,z-a.z);
+      const yaw=angle+Math.round((previous-angle)/(2*Math.PI))*2*Math.PI;
+      route.length+=Math.hypot(u-a.x,z-a.z);
+      route.path.push({a,b,start,end:route.length,yaw,previous});
+      a=b;previous=yaw
+     }
+    }else pose(0)
+   }
+  }
+ }
  const reflect=salonMirror(T,renderer,scene);
  function draw(){
   if(!room?.userData.inner||canvas.parentNode!==host)return;
+  if(serviceView){
+   room.userData.inner.visible=room.userData.wing.visible=true;
+   renderer.shadowMap.autoUpdate=false;
+   serviceView();renderer.render(scene,serviceCamera);return
+  }
   renderer.shadowMap.autoUpdate=true;
   if(transaction?.focused){
    tillCamera.aspect=host.clientWidth/host.clientHeight;
@@ -1732,6 +1798,14 @@ function makeRoom(host){
    tillCamera.position.set(3.05,1.22+r*.88,1.82+r*.475);
    tillCamera.lookAt(3.05,1.22,1.82);tillCamera.updateProjectionMatrix();
    renderer.render(scene,tillCamera);return;
+  }
+  if(route&&animating&&person.position.z>2.68){
+   room.userData.inner.visible=room.userData.wing.visible=true;
+   const {x,z}=person.position;
+   serviceCamera.aspect=host.clientWidth/host.clientHeight;
+   serviceCamera.fov=78;serviceCamera.updateProjectionMatrix();
+   serviceCamera.position.set(x,2.75,z>4.6?z-1.25:3.35);
+   serviceCamera.lookAt(x,1.08,z);renderer.render(scene,serviceCamera);return
   }
   const view=animating&&closingIn?approachCamera:tour.enabled?tour.camera:camera;
   room.userData.inner.visible=tour.enabled;
@@ -2053,6 +2127,7 @@ function makeRoom(host){
    if(!open)continue;
    const p=group(wing,x,0,5.1);
    p.name=key;
+   if(key!=='lounge')p.userData.use=key;
    finish(p,3,3.9,1.95,cream);
    box(p,0,1.78,3.9,3,3.56,.13,key==='wash'?0x648780:rose);
    const chair=(u,z,yaw,model='chairCushion')=>{
@@ -2090,17 +2165,16 @@ function makeRoom(host){
     rod(p,.93,1.39,3.49,.09,.34,rose,.05).rotation.z=Math.PI/2;
     for(let i=0;i<3;i++)rod(p,.2+i*.14,1.16,3.51,.057,.27,[white,rose,metal][i])
    }else{
-    box(p,0,.78,2,.74,.09,1.31,white);
+    box(p,0,.78,2,.74,.09,1.31,0xb1877f);
     for(const s of [-1,1]){
      box(p,0,.38,2+s*.55,.61,.76,.12,metal);
      chair(s*.74,2,-s*Math.PI/2);
-     box(p,s*.16,.91,2.28,.035,.17,.34,white)
+     box(p,.213,.91,2+s*.165,.278,.17,.03,white)
     }
-    box(p,0,1,2.28,.37,.05,.34,white);
-    box(p,0,.835,2.28,.34,.018,.34,0xad8ad9);
-    box(p,0,.97,2.11,.28,.016,.01,new T.MeshBasicMaterial({color:0xbc96ff}));
-    box(p,0,.965,2.28,.34,.025,.28,new T.MeshBasicMaterial({color:0xd8afff}));
-    oval(p,0,.85,1.72,.3,.07,.12,0xe4a293);
+    box(p,.213,1,2,.278,.05,.36,0xb36e79);
+    box(p,.213,.835,2,.278,.014,.32,0xad8ad9);
+    box(p,.213,.965,2,.27,.022,.29,new T.MeshBasicMaterial({color:0xd8afff}));
+    oval(p,-.29,.845,2,.088,.022,.21,0xe4a293);
     for(const y of [1.36,1.89]){
      box(p,0,y,3.72,2.2,.055,.22,metal);
      for(let i=-4;i<=4;i++){
@@ -2466,7 +2540,7 @@ function makeRoom(host){
  function interactionName(key){
   if(!transaction&&key.startsWith('pet:'))return companions.get(key.slice(4)).item.name+' · Sev / Mama ver';
   if(transaction)return key==='pos'?'POS':typeof key==='number'?key+' ₺':'Kasaya yaklaş';
-  return ({work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',avatar:'Görünümümü Düzenle',rooms:'Dükkan Büyütme / Odalar',room:'Tadilat',decor:'Dekorasyon',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
+  return ({wash:'Kuaför istasyonu',nails:'Manikür masası',work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',avatar:'Görünümümü Düzenle',rooms:'Dükkan Büyütme / Odalar',room:'Tadilat',decor:'Dekorasyon',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
  }
  function hover(e){
   const target=targetAt(e);
@@ -2501,6 +2575,11 @@ function makeRoom(host){
   }
   if(key?.startsWith('pet:'))return greetPet(key.slice(4));
   if(key==='work'||key==='station')$('#work').click();
+  else if(key==='wash'||key==='nails'){
+   const kind=planner().services[planner().order[slot()]];
+   if(key==='wash'?(kind==='hair'||kind==='combo'):kind==='nails')$('#work').click();
+   else schedulePanel()
+  }
   else if(key==='avatar')avatarPanel();
   else if(key==='till')tillPanel();
   else if(key==='radio')radioPanel();
@@ -2539,7 +2618,7 @@ function makeRoom(host){
   }
  });
  build();
- return {scene,renderer,previewAvatar,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){updatePayment(drawerStock(save.coins),[]);lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
+ return {scene,renderer,serviceSeat,previewAvatar,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){updatePayment(drawerStock(save.coins),[]);lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
 }
 
 

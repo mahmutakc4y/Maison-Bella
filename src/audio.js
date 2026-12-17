@@ -367,6 +367,23 @@ function brushNoise(length, action) {
  source.start(t, Math.random() * .1, .14);
 }
 
+export function salonSound(dryer){
+ if(!playing||!audio)return;
+ const t=audio.currentTime;
+ if(t-lastRustle<.09)return;
+ lastRustle=t;
+ const buffer=audio.createBuffer(1,Math.floor(audio.sampleRate*.5),audio.sampleRate);
+ const samples=buffer.getChannelData(0);
+ for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+ const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+ source.buffer=buffer;filter.type='bandpass';
+ filter.frequency.value=dryer?650:4200;filter.Q.value=dryer?.8:.42;
+ gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.13,t+.04);
+ gain.gain.linearRampToValueAtTime(0,t+.49);
+ source.connect(filter).connect(gain).connect(sfxGain||master);source.start();
+ if(dryer)tone(175,0,.43,.04)
+}
+
 function footfall(step) {
  if (!playing) return;
  const level = save.shop.floor ? .039 : .066;

@@ -39,7 +39,10 @@ function faceMuscles(T,mesh,profile,uniforms){
   const [x,y,r]=iris[j];
   uniforms.eyes.value[j].set(x,y,Math.max(23,r))
  }
- uniforms.shut.value.image=pictures[face.key+'Lid'];uniforms.shut.value.needsUpdate=true;
+ // Cast portraits and the original models use different eyelid resolutions.
+ const lid=uniforms.shut.value,nextLid=pictures[face.key+'Lid'];
+ if(lid.image.width!==nextLid.width||lid.image.height!==nextLid.height)lid.dispose();
+ lid.image=nextLid;lid.needsUpdate=true;
  for(let i=0;i<pos.count;i++){
   const u=uv.getX(i)*S,v=(1-uv.getY(i))*S,h=i*7,side=u>face.axis?1:0;
   const [x,y,r]=iris[side],s=side?1:-1;
@@ -265,7 +268,7 @@ function studioPerson(T,scene,person,material){
   }
   hair.tint(null)
  }
- return {root,head,model,dress,rig,dye,dispose(){dye.dispose();root.traverse(o=>{o.geometry?.dispose();if(o.material&&o.material!==material)o.material.dispose()});scene.remove(root)}}
+ return {root,head,model,hair,dress,rig,dye,dispose(){dye.dispose();root.traverse(o=>{o.geometry?.dispose();if(o.material&&o.material!==material)o.material.dispose()});scene.remove(root)}}
 }
 
 // Smooth cheek, chin and temple silhouettes without blurring the makeup texture.
@@ -728,7 +731,7 @@ function makeSculpture(){
   display()
  }
  return {paint,hit,rayHit,hairPoint,project,canvas,select,wand,capture,saveReference,renderReference,display,neutral,
-  get model(){return model},get rig(){return actor?.rig},get screen(){return screen},
+  get hair(){return actor?.hair},get model(){return model},get rig(){return actor?.rig},get screen(){return screen},
   react(){actor?.rig.react()},seat(){
    shopRoom.seat(faces.indexOf(face),faceProfile());orient();viewKey='';
    if(!$('#shop').hidden)return;

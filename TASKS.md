@@ -64,3 +64,13 @@ Bekleme salonu (350 ₺) iki koltuk, günlük 17.00 randevusu ve en az %72 memnu
 Dükkânı gezerken büyük aynaya yaklaşıp F tuşuyla veya tıklayarak yüz tipi, ten, saç modeli ve rengi, önlük ve aksesuar değiştirilebilir. Oda ve avatar seçimleri mevcut yerel kayıtta saklanır.
 
 JavaScript sözdizimi ve Edge/WebGL 2 testleri geçti. Satın alma, kilitli kapılar, üç odaya WASD ile giriş, GLB koltuklar, ajanda, prestij, gün kapanışı, geçmiş fişler, aynadaki yansıma, masaüstü ve mobil avatar paneli ve kayıt yükleme sınandı.
+
+## Paket 7 — Kuaför ve manikür hizmetleri
+
+- [x] **26. Odaya bağlı randevular, kuaför, manikür ve ortak ödeme** — Oda satın alındığında boş randevulara ilgili hizmetler atanır. Aktif randevu korunur. İstasyonda F tuşuyla veya tıklayarak çalışmaya başlanır. Yarım kalan işlemler kayıttan sürdürülür.
+
+Kuaförde beş tutam üzerinde ıslatma, şampuan, durulama, maske, fön, boya, kesim ve son şekil uygulanır. Manikürde on tırnak ayrı ayrı törpülenir, boyanır, gerekirse asetonla temizlenir ve taşla süslenebilir. Eller UV lambasında kurutulur. Şampuan, maske, boya, oje ve aseton mevcut sarf mağazasından doldurulur.
+
+Tam uyumda yükseltmeler ve bahşiş öncesi kuaför 138 ₺, manikür 108 ₺ kazandırır. Makyaj + kuaför randevusunda iki puanın ortalaması alınır, makyaj taban ücretine 145 ₺ eklenir ve tek ödeme yapılır. En az %72 ve %93 uyumda bahşiş sırasıyla 12 ve 25 ₺, komboda 24 ve 40 ₺ olur. Tek başına kuaför ve manikürde %93 uyum günlük ek istek hedefinde sayılır.
+
+JavaScript sözdizimi ve Edge/WebGL 2 kontrolleri geçti. Kilitli odalarda makyaj, randevu sıralama, stok tükenmesi ve dolumu, kayıt yükleme, saç işlemleri, mobil manikür, taşma temizliği, UV ışığı, kombo puanı, 3B POS ve nakit para üstü sınandı.

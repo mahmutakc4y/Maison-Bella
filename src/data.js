@@ -543,9 +543,9 @@ export const avatarFields={
  accessory:['Aksesuar','Yok','Gözlük','Küpe','İkisi']
 };
 export const rooms=[
- {key:'wash',x:-3,name:'Saç Yıkama & Bakım Odası',cost:420,info:'Yıkama koltuğu, lavabo ve aynalı fön tezgâhı. Kuaför hizmetleri için hazır alan.'},
+ {key:'wash',x:-3,name:'Saç Yıkama & Bakım Odası',cost:420,info:'Yıkama koltuğu, lavabo ve aynalı fön tezgâhı. Kuaför ve makyaj + saç randevularını açar.'},
  {key:'lounge',x:0,name:'Bekleme Salonu & Ekstra Koltuklar',cost:350,info:'17.00 randevusu açılır. En az %72 memnuniyette +5 ₺ prestij geliri.'},
- {key:'nails',x:3,name:'Tırnak / Manikür Odası',cost:380,info:'İki sandalyeli manikür masası, UV lambası ve oje rafları.'}
+ {key:'nails',x:3,name:'Tırnak / Manikür Odası',cost:380,info:'İki sandalyeli manikür masası, UV lambası ve oje rafları. Manikür randevularını açar.'}
 ];
 const hours=['09.00','11.00','13.00','15.00','17.00'];
 const contracts=[
@@ -646,6 +646,26 @@ export const changeReplies=[
 ];
 
 // Accessories are reusable. Rinsing uses tap water, grooming only wears tools.
+export const salonStock={
+ shampoo:['Şampuan',9],mask:['Saç maskesi',12],dye:['Kuaför boyası',16],
+ polish:['Oje',10],acetone:['Aseton',6]
+};
+export const shades=[
+ ['Kiraz','#a42844'],['Bakır','#c06437'],['Bal','#deab60'],['Kahve','#5a3328'],
+ ['Gece','#272037'],['Lila','#ad77c8'],['Gül','#de7499'],['Petrol','#25757a']
+];
+export const serviceNames={hair:'Kuaför',nails:'Manikür',combo:'Makyaj + Kuaför'};
+export const cuts=['Uç al','Küt kesim','Katlı'];
+export const styles=['Düz','Dalgalı','Hacimli'];
+export const shapes=['Oval','Küt','Badem'];
+export const finishes=['Parlak','Mat','Simli'];
+export function serviceBrief(kind,day,id){
+ const n=day*17+id*7+1,nails=kind==='nails';
+ const color=nails?n%shades.length:(n+id)%7,shape=n%3,finish=Math.floor(n/3)%3;
+ const detail=[shades[color][0],(nails?shapes:cuts)[shape],(nails?finishes:styles)[finish]].join(' · ');
+ return {kind,color,shape,finish,detail,name:serviceNames[kind]}
+}
+
 export const supplies=products.map((p,k)=>({
  stock:![11,19,21,23,24].includes(k),
  tool:![11,19,21].includes(k),

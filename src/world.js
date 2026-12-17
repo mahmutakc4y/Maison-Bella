@@ -12,7 +12,7 @@ import { face, style, layers, preview, render, asHex } from './paint.js';
 import {
  avatarPanel, petPanel, toolsUI, showGuide, hideGuide, displayHour, slot, planner, schedulePanel, tillPanel, radioPanel, visitor, unlockRoom
 } from './ui.js';
-import { save, id, settings, accessory, choose, start, storePanel } from './main.js';
+import { save, walking, id, settings, accessory, choose, start, storePanel } from './main.js';
 
 // Salon tools. Profiles are in millimetres measured from the contact point.
 // Material resources are local to one tool, so swapping products is safe.
@@ -1509,7 +1509,7 @@ function makeRoom(host){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
   const m=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),x,y,z,false);return m
  }
- function dispose(g){if(!g)return;g.traverse(a=>{a.skeleton?.dispose();a.geometry?.dispose();a.material?.map?.dispose();a.material?.dispose()});g.removeFromParent()}
+ function dispose(g){if(!g)return;g.traverse(a=>{if(a.isInstancedMesh)a.dispose();a.skeleton?.dispose();a.geometry?.dispose();a.material?.map?.dispose();a.material?.dispose()});g.removeFromParent()}
  function resize(){
   if(!host.clientWidth)return;
   const w=host.clientWidth,h=host.clientHeight,a=w/h,y=Math.max(6.15,7.35/a)/zoom;
@@ -2094,6 +2094,9 @@ function makeRoom(host){
  }
  function draw(){
   if(!room?.userData.inner||canvas.parentNode!==host)return;
+  const isOverviewMode=!tour.enabled&&!walking&&!transaction&&!animating&&!serviceView&&!mirrorView&&!windowView;
+  streetState.overviewPathGroup.visible=isOverviewMode;
+  streetState.walkers.visible=isOverviewMode;
   if(tillHand)tillHand.visible=false;
   if(windowView){
    if(!tour.enabled){windowView=null}
@@ -2456,7 +2459,8 @@ function makeRoom(host){
    body.scale.y=1-pet.rest*(.35+.015*Math.sin(time*3));
    body.rotation.x+=pet.rest*.24;
   }
-  markShadows();draw();
+  // stepStreet already redraws the visible shop.
+  markShadows();
  }
  function greetPet(key){
   const pet=companions.get(key);
@@ -2545,11 +2549,87 @@ function makeRoom(host){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
   return tex;
  }
+ // Batch the stonework and all moving figures separately. No extra render loop.
+ function buildSidewalk(out){
+  const overviewPathGroup=streetState.overviewPathGroup=group(out);
+  overviewPathGroup.name='overviewPathGroup';
+  const matrix=new T.Object3D(),color=new T.Color();
+  const paving=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.93}),72);
+  overviewPathGroup.add(paving);
+  let count=0;
+  function stone(x,y,z,w,h,d,tint){
+   matrix.position.set(x,y,z);matrix.scale.set(w,h,d);matrix.updateMatrix();
+   paving.setMatrixAt(count,matrix.matrix);paving.setColorAt(count++,color.setHex(tint))
+  }
+  // Join the near curb at z = -3.06 to the door on the left wall.
+  stone(-5.47,-.093,-.73,1.8,.16,4.7,0x70564c);
+  const limestone=[0xd9ba99,0xe5ccaf,0xcaa887,0xdbc1a7];
+  for(let row=0;row<10;row++){
+   const z=-2.826+row*.468;
+   for(let col=0;col<3;col++)
+    stone(-5.99+col*.52,-.012,z,.505,.038,.453,limestone[(row*3+col+row%3)%4]);
+   stone(-6.32,.014,z,.12,.085,.456,0x9f7964);
+   if(row<6)stone(-4.62,.014,z,.12,.085,.456,0x9f7964)
+  }
+  stone(-5.47,.014,1.61,1.81,.085,.11,0x9f7964);
+  stone(-4.88,.016,.75,.67,.024,1.36,0xb38553);
+  stone(-4.88,.033,.75,.61,.014,1.29,0x873946);
+  paving.count=count;
+  const coats=[0x427777,0xb33f54,0xe7af4c,0x6d6396,0xaa6941,0x5482a8,0x89586a,0x59865a];
+  const walkers=streetState.walkers=new T.InstancedMesh(
+   new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({flatShading:true,roughness:.87}),coats.length*18);
+  walkers.name='sidewalkPedestrians';walkers.frustumCulled=false;
+  walkers.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  out.add(walkers);
+  const people=coats.map((coat,i)=>({
+   coat,x:-14+i*4,dir:i%2?1:-1,z:i%2?-3.36:-3.98,
+   size:.91+.045*(i%4),skin:[0xd9a17a,0x955f42,0xf3c3a1][i%3],
+   hair:[0x382425,0xb47a44,0x241f29,0x68372a][i%4]
+  }));
+  let first=true;
+  function update(dt,time){
+   let slot=0;
+   for(const [i,p] of people.entries()){
+    const {dir,size,coat,skin,hair}=p;
+    p.x+=dt*dir*1.16;
+    if(p.x>16)p.x-=32;
+    if(p.x< -16)p.x+=32;
+    const phase=time*5.8+i*2.4,swing=Math.sin(phase),bob=.028*Math.abs(Math.cos(phase));
+    function part(x,y,z,w,h,d,tint,angle=0){
+     matrix.position.set(p.x+dir*x*size,y*size,p.z+z*size);
+     matrix.rotation.z=dir*angle;matrix.scale.set(w*size,h*size,d*size);matrix.updateMatrix();
+     walkers.setMatrixAt(slot,matrix.matrix);
+     if(first)walkers.setColorAt(slot,color.setHex(tint));
+     slot++
+    }
+    const trousers=i%3===0?0x4b3546:0x28344b;
+    part(0,.91+bob,0,.167,.221,.208,trousers);
+    part(.014,1.17+bob,0,.181,.35,.259,coat,-.06);
+    part(.028,1.43+bob,0,.105,.132,.104,skin);
+    part(.043,1.59+bob,0,.147,.187,.146,skin);
+    part(-.005,1.679+bob,0,.17,.123,.163,hair);
+    part(-.086,1.55+bob,0,.087,i%3===1?.211:.109,.153,hair);
+    for(const side of [-1,1]){
+     const step=side*swing,lift=.108*Math.max(0,side*Math.cos(phase));
+     const knee=.174*step+.055,foot=.309*step;
+     part(knee/2,.662+bob,side*.102,.094,.264,.091,trousers,Math.atan2(knee,.407));
+     part((knee+foot)/2,.267+lift/2,side*.102,.074,.232-lift/2,.072,trousers,Math.atan2(foot-knee,.38-lift));
+     part(foot+.049,.065+lift,side*.102,.151,.067,.084,0x392b2a);
+     part(-step*.059,1.193+bob,side*.226,.079,.196,.078,coat,-step*.38);
+     part(.045-step*.164,.91+bob,side*.231,.067,.159,.066,coat,.27-step*.35);
+     part(.088-step*.212,.77+bob,side*.231,.055,.077,.057,skin)
+    }
+   }
+   first=false;walkers.instanceMatrix.needsUpdate=true
+  }
+  streetState.stepWalkers=update;update(0,0)
+ }
  function buildStreet(parent){
   streetState.cars.length=0;streetState.birds.length=0;
   streetState.lamps.length=0;streetState.windows.length=0;
   const out=group(parent);
   out.name='street';
+  buildSidewalk(out);
   const skyMat=new T.MeshBasicMaterial({map:makeSkyTexture(clamp(displayHour()||0,0,4)),depthWrite:false});
   const sky=mesh(out,new T.PlaneGeometry(42,16),skyMat,0,4.8,-15.8,false);
   sky.renderOrder=-2;
@@ -2648,6 +2728,7 @@ function makeRoom(host){
   lastStreetTime=now;
   if(document.hidden||$('#shop').hidden||!streetState.cars.length)return;
   const time=now/1000;
+  if(streetState.walkers.visible)streetState.stepWalkers(dt,time);
   for(const car of streetState.cars){
    car.x+=car.dir*car.speed*dt;
    if(car.x>19)car.x=-19;
@@ -3211,6 +3292,7 @@ function makeRoom(host){
   room.userData.inner.visible=true;
   if(room.userData.inner.userData.details)room.userData.inner.userData.details.visible=true;
   room.userData.wing.visible=false;
+  streetState.overviewPathGroup.visible=streetState.walkers.visible=false;
   renderer.shadowMap.autoUpdate=false;markShadows();
   return actor.head
  }

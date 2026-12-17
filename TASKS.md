@@ -74,3 +74,13 @@ Kuaförde beş tutam üzerinde ıslatma, şampuan, durulama, maske, fön, boya, 
 Tam uyumda yükseltmeler ve bahşiş öncesi kuaför 138 ₺, manikür 108 ₺ kazandırır. Makyaj + kuaför randevusunda iki puanın ortalaması alınır, makyaj taban ücretine 145 ₺ eklenir ve tek ödeme yapılır. En az %72 ve %93 uyumda bahşiş sırasıyla 12 ve 25 ₺, komboda 24 ve 40 ₺ olur. Tek başına kuaför ve manikürde %93 uyum günlük ek istek hedefinde sayılır.
 
 JavaScript sözdizimi ve Edge/WebGL 2 kontrolleri geçti. Kilitli odalarda makyaj, randevu sıralama, stok tükenmesi ve dolumu, kayıt yükleme, saç işlemleri, mobil manikür, taşma temizliği, UV ışığı, kombo puanı, 3B POS ve nakit para üstü sınandı.
+
+## Paket 9 — Serbest çalışma, evcil hayvanlar ve sokak
+
+- [x] **27. Serbest hizmet seçimi, hayvan bakımı ve genel bakış** — Serbest modda makyaj, kuaför veya manikür seçilir. Oklarla tek tek müşteri değiştirilir. Oda kilitleri çalışmayı engellemez. Para, stok ve mevcut randevu korunur.
+
+Hayvanların tokluğu oyun kapalıyken de beş dakikada bir puan azalır. %20’nin altında öfkeli simge görünür ve hayvan sevilmeye sesle tepki verir. F veya tıklamayla açılan karttan hayvan sevilebilir, bir porsiyon mamayla doyurulabilir ya da onayla sahiplendirilebilir. Hayvanlar mama ve su kaplarına gider, minderde dinlenir.
+
+Genel bakışta sekiz yaya kaldırımda iki yönde yürür. Bordürlü taş yol kaldırımı giriş kapısına bağlar. İç mekâna geçince yol ve yayalar gizlenir.
+
+JavaScript sözdizimi ve Edge/WebGL 2 kontrolleri geçti. Üç serbest hizmet, müşteri geçişleri, kayıt ve stok koruması, hayvan bakımı, sahiplendirme iptali ve onayı, yaya hareketi ve görünüm geçişleri sınandı.

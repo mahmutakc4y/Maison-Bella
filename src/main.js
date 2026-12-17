@@ -40,6 +40,10 @@ function persist(){
  try{localStorage.setItem(key,JSON.stringify(save));$('#saveIssue').hidden=true}
  catch{$('#saveIssue').hidden=false}
 }
+function resetAllProgress(){
+ try{localStorage.removeItem(key)}catch{}
+ location.reload();
+}
 
 const accessory=()=>id===11||id===19;
 
@@ -188,7 +192,7 @@ export function setShopRoom(v){ shopRoom = v; }
 
 export {
  save, actions, redo, id, settings, job, config, goal, done, accessory,
- sym, lock, erase, blend, persist, choose, wear, prepareWand,
+ sym, lock, erase, blend, persist, resetAllProgress, choose, wear, prepareWand,
  commission, earned, start, changed, commit, historyStep,
  photo, download, archive, shopRoom, walking, flatSalon,
  multiplier, shopRefresh, storePanel, enterRoom, runWalk

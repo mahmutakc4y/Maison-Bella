@@ -12,3 +12,10 @@ Tek parça `index.html` dosyasını bozmadan modüler yapıya bölmek için sır
 - [x] **8. `src/world.js` modülünü ayırma**: 3B salon mimarisi (`makeRoom`, `interior`), ayna (`salonMirror`), mobilyalar, müşteriler (`createCustomer`), saç (`salonHair`) ve araç/istasyon (`makeApplicator`, `makeStation`) kodlarını `src/world.js` içine taşı.
 - [x] **9. `src/player.js` modülünü ayırma**: Birinci şahıs yürüyüş/bakış kontrolleri (`createTour`) ile makyaj istasyonu işaretçi/fırça/kamera girdi yönetimini `src/player.js` içine taşı.
 - [x] **10. Son doğrulama ve temizlik**: Tüm modüllerin sözdizimi, bağlantı ve çalışma doğrulamasını yap, `index.html` içindeki gereksiz satır içi kodları ve tek seferlik `extract_assets.py` dosyasını temizle.
+
+## Paket 1 — Kontroller, Ayarlar ve Salon Görselliği
+
+- [x] **11. Mouse tekerleği ve touchpad kontrolleri**: Makyaj ekranında normal tekerlekle fırça/araç boyutunu değiştirme, sağ tık + tekerlekle ve touchpad kıstırmayla (`ctrlKey`) zoom yapma, touchpad iki parmakla kaydırmada kamerayı hareket ettirme.
+- [x] **12. ESC tuşu hiyerarşisi**: Açık modal/ekranlardan üst ekrana ve dükkân ana görünümüne dönüş; dükkân ana görünümündeyken ESC ile Ayarlar menüsünü açma/kapatma.
+- [x] **13. Ayarlar menüsü ve Tüm İlerlemeyi Sıfırla**: Ayarlar menüsüne onaylı "Tüm İlerlemeyi Sıfırla" butonu ekleyip `localStorage` kaydını silerek oyunu sıfırdan başlatma.
+- [x] **14. Duvardaki tabloların düzenlenmesi**: Dükkân duvarlarındaki 5 tablodan isim yazılarını kaldırma ve Canvas/texture aşamasında doygunluk/kontrast düşürüp sıcak pastel tonlama + mat ışıklandırmayla atmosfere uydurma.

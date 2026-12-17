@@ -11,13 +11,25 @@ import {
  beginStroke, segment, flush, render, painted, sampling, readSample, cancelSample,
  mixPanel, pressureTip
 } from './paint.js';
-import { toolsUI, hideGuide, showGuide, tipParams, toast } from './ui.js';
+import { toolsUI, hideGuide, showGuide, tipParams, toast, settingsPanel } from './ui.js';
 import {
  save, id, config, accessory, sym, lock, erase, blend,
- setErase, setBlend, walking, commit, historyStep, persist
+ setErase, setBlend, walking, commit, historyStep, persist, enterRoom
 } from './main.js';
 
 let scale=1,tx=0,ty=0,unit=1,current=null,pan=false,space=false,drag=null,raf,points=new Map(),pinch;
+let rightMouseDown=false,lastTouchpadWheel=0;
+function isTouchpadWheel(e){
+ if(e.deltaMode!==0){lastTouchpadWheel=0;return false}
+ const hasX=Math.abs(e.deltaX)>0;
+ const absWDY=typeof e.wheelDeltaY==='number'?Math.abs(e.wheelDeltaY):0;
+ if(!hasX&&absWDY>=120&&absWDY%120===0){lastTouchpadWheel=0;return false}
+ const now=performance.now();
+ const absY=Math.abs(e.deltaY);
+ const fine=(absWDY>0&&absWDY<120)||(absWDY===0&&absY>0&&absY<40);
+ if(hasX||fine){lastTouchpadWheel=now;return true}
+ return now-lastTouchpadWheel<180;
+}
 
 let penHover=null,indicatorFrame=0;
 function hideCursor(){
@@ -144,7 +156,7 @@ function createTour(T,host,redraw,hit,activate){
  }
  window.addEventListener('keydown',e=>{
   if(dialog.open||$('#shop').hidden||walking||e.altKey||e.metaKey||e.ctrlKey)return;
-  if(!e.repeat&&(e.code==='KeyV'||(enabled&&e.code==='Escape')))return toggle();
+  if(!e.repeat&&e.code==='KeyV')return toggle();
   if(!enabled)return;
   if(e.code==='KeyF'&&!e.repeat)return activate(hit({clientX:innerWidth/2,clientY:innerHeight/2}));
   if(movement.includes(e.code)){e.preventDefault();down(e.code)}
@@ -236,7 +248,37 @@ export function initPlayerControls(){
 $('#zoom').onclick=()=>{scale=1;tx=ty=0;layout()};
 $('#in').onclick=()=>{zoomBy(1.4);focusArea()};$('#out').onclick=()=>zoomBy(1/1.4);
 window.addEventListener('resize',layout);
-stage.onwheel=e=>{e.preventDefault();zoomBy(e.deltaY>0?1/1.14:1.14,e.clientX,e.clientY-stage.getBoundingClientRect().top)};
+stage.onwheel=e=>{
+ e.preventDefault();
+ const x=e.clientX,y=e.clientY-stage.getBoundingClientRect().top;
+ if(e.ctrlKey){
+  zoomBy(clamp(Math.exp(-e.deltaY*.01),.75,1.35),x,y);
+  return;
+ }
+ const rightHeld=rightMouseDown||Boolean(e.buttons&2);
+ if(rightHeld){
+  if(e.deltaY)zoomBy(e.deltaY>0?1/1.14:1.14,x,y);
+  return;
+ }
+ if(isTouchpadWheel(e)){
+  if(scale>1){
+   tx-=e.deltaX;ty-=e.deltaY;layout();
+  }else if(sculpture){
+   turnFace(viewAngles.yaw-e.deltaX*.18,viewAngles.pitch-e.deltaY*.12);
+  }
+  return;
+ }
+ if(accessory()||preview||!e.deltaY)return;
+ const radius=$('#radius'),min=+radius.min||1,max=+radius.max||142;
+ const step=config().size<=16?2:config().size<=50?4:6;
+ radius.value=clamp(config().size+(e.deltaY<0?step:-step),min,max);
+ radius.dispatchEvent(new Event('input'));
+ if(!sampling&&!pan&&!space)queueCursor(x,y,false);
+};
+window.addEventListener('pointerdown',e=>{if(e.button===2)rightMouseDown=true},true);
+window.addEventListener('pointerup',e=>{if(e.button===2)rightMouseDown=false},true);
+window.addEventListener('pointercancel',()=>{rightMouseDown=false},true);
+stage.oncontextmenu=e=>e.preventDefault();
 
 $('#compare').onclick=toggleCompare;
 $('#eyes').onclick=()=>setEyes(!eyesClosed);
@@ -296,9 +338,25 @@ stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>{
 };
 stage.onpointerleave=hideCursor;
 document.onkeydown=e=>{
+ if(e.key==='Escape'){
+  if(e.repeat)return;
+  if(dialog.open){e.preventDefault();dialog.close();return}
+  if(!$('#shop').hidden){
+   e.preventDefault();
+   if(walking){$('#skip').click();return}
+   if($('#shop').classList.contains('inside')){$('#tour').click();return}
+   settingsPanel();
+   return;
+  }
+  if(current)return;
+  e.preventDefault();
+  if(sampling){cancelSample();return}
+  if(preview){toggleCompare();return}
+  enterRoom();
+  return;
+ }
  if(dialog.open||current)return;
  if(!$('#shop').hidden){
-  if(e.code==='Escape'&&walking)$('#skip').click();
   if(e.code==='KeyH'&&!walking&&!e.ctrlKey&&!e.metaKey&&!e.altKey)$('#shopHelp').click();
   return
  }
@@ -315,15 +373,14 @@ document.onkeydown=e=>{
  else if(e.code==='KeyH')$('#hint').click();
  else if(e.code==='KeyF')$('#wandToggle').click();
  else if(e.code==='KeyG')setEyes(!eyesClosed);
- else if(e.key==='Escape'){if(preview)toggleCompare();else{setOrbitMode(false);setErase(false);setBlend(false);pan=false;toolsUI()}}
  else if(e.key==='['||e.key===']'){$('#radius').value=config().size+(e.key===']'?5:-5);$('#radius').dispatchEvent(new Event('input'))}
 };
 document.onkeyup=e=>{if(e.code==='Space'){space=false;toolsUI()}};
-window.onblur=()=>{space=false;finishStroke();tap=pinch=drag=null;setOrbitDrag(null);points.clear();hideCursor()};
+window.onblur=()=>{rightMouseDown=false;space=false;finishStroke();tap=pinch=drag=null;setOrbitDrag(null);points.clear();hideCursor()};
 }
 
 export {
- createTour, penHover, hideCursor, queueCursor, onSurface, outline, updateCursor,
+ createTour, isTouchpadWheel, penHover, hideCursor, queueCursor, onSurface, outline, updateCursor,
  scale, tx, ty, unit, originX, originY, current, pan, space, drag, points,
  layout, coords, zoomBy, focusArea, toggleCompare, drawTo, moveSplit, local,
  finishStroke, startMark, touchSpan

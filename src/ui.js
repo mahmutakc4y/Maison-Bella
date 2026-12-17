@@ -17,7 +17,7 @@ import {
 } from './paint.js';
 import {
  save, actions, redo, id, settings, job, config, goal, done, accessory,
- sym, lock, erase, blend, setErase, setBlend, persist, choose, wear, prepareWand,
+ sym, lock, erase, blend, setErase, setBlend, persist, resetAllProgress, choose, wear, prepareWand,
  commission, earned, start, commit, photo, shopRoom, flatSalon,
  multiplier, shopRefresh, storePanel, enterRoom, runWalk
 } from './main.js';
@@ -181,6 +181,27 @@ function layerPanel(){
 function confirmChange(title,copy,fn){
  modal('<h2>'+title+'</h2><p>'+copy+'</p><div class="actions"><button class="secondary" id="cancel">Vazgeç</button><button class="primary" id="ok">Devam et</button></div>');
  $('#ok').onclick=fn;$('#cancel').onclick=()=>dialog.close();
+}
+
+function settingsPanel(){
+ modal('<h2>Ayarlar</h2>'+
+ '<p>Müzik, dükkân adı ve kayıt ayarlarını buradan yönetebilirsin.</p>'+
+ '<div class="actions"><button class="secondary" id="settingsMusic">'+icon(playing?'music':'muted')+' Müzik ve ses: '+(playing?'Açık':'Kapalı')+'</button><button class="secondary" id="settingsSign">Dükkân adını değiştir</button></div>'+
+ '<div class="line"></div>'+
+ '<p><small>Makyajda fare tekerleği fırça boyutunu değiştirir; sağ tık + tekerlek veya touchpad kıstırma yakınlaştırır; iki parmakla kaydırma kamerayı hareket ettirir.</small></p>'+
+ '<div class="line"></div>'+
+ '<div class="actions"><button class="secondary" id="resetProgress">Tüm İlerlemeyi Sıfırla</button><button class="primary" id="closeSettings">Kapat</button></div>');
+ $('#settingsMusic').onclick=()=>{$('#music').click();settingsPanel()};
+ $('#settingsSign').onclick=()=>$('#salonName').click();
+ $('#closeSettings').onclick=()=>dialog.close();
+ $('#resetProgress').onclick=()=>{
+  confirmChange(
+   'Tüm ilerleme sıfırlansın mı?',
+   'Kazanılan para, salon yenilemeleri, portfolyo ve tüm randevu geçmişi kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+   ()=>{dialog.close();resetAllProgress()}
+  );
+  $('#cancel').onclick=settingsPanel;
+ };
 }
 
 
@@ -1007,7 +1028,7 @@ $('#salonName').onclick=()=>{
 }
 
 export {
- toast, modal, active, confirmChange, sprite, showTray, productList,
+ toast, modal, active, confirmChange, settingsPanel, sprite, showTray, productList,
  hideGuide, showGuide, options, sliders, toolsUI, progress, wallet, clientUI, layerPanel,
  canUse, tipParams, tipPreview, tipPanel, bookEntry, tillPanel,
  currentDay, slot, planner, jobNumber, entries, dailyOffer, dayScore,

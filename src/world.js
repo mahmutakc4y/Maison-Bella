@@ -3,7 +3,7 @@ import {
  baseIndex, icon, order, dialog, brief, stage
 } from './data.js';
 import { tone, footfall, doorChime } from './audio.js';
-import { createTour, hideCursor, coords, layout, toggleCompare, current } from './player.js';
+import { createTour, isTouchpadWheel, hideCursor, coords, layout, toggleCompare, current } from './player.js';
 import {
  sculpture, turnFace, sampleComplexion, sculptIdentity, skinColor,
  hairPigment, silk, hairCanvas
@@ -1303,6 +1303,39 @@ function salonMaterials(T){
 }
 
 
+function framedArtMaterial(T,image,aspect){
+ const w=512,h=Math.round(w/aspect),c=document.createElement('canvas');
+ c.width=w;c.height=h;
+ const g=c.getContext('2d');
+ g.fillStyle='#efe0ce';g.fillRect(0,0,w,h);
+ if(image){
+  const iw=image.naturalWidth||image.width||w,ih=image.naturalHeight||image.height||h;
+  const imgAspect=iw/ih;
+  let sx=0,sy=0,sw=iw,sh=ih;
+  if(imgAspect>aspect){sw=ih*aspect;sx=(iw-sw)/2}
+  else{sh=iw/aspect;sy=(ih-sh)*.35}
+  g.save();
+  g.filter='saturate(.58) contrast(.82) brightness(1.04) sepia(.26) blur(.7px)';
+  g.drawImage(image,sx,sy,sw,sh,0,0,w,h);
+  g.restore();
+ }
+ // Warm pastel glaze so portraits blend softly into the painted salon walls.
+ g.fillStyle='rgba(246,222,202,.24)';g.fillRect(0,0,w,h);
+ g.fillStyle='rgba(218,175,165,.10)';g.fillRect(0,0,w,h);
+ // Subtle matte watercolor-paper grain.
+ g.fillStyle='rgba(255,247,236,.07)';
+ for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1);
+ g.fillStyle='rgba(96,68,58,.04)';
+ for(let x=0;x<w;x+=6)g.fillRect(x,0,1,h);
+ const vig=g.createRadialGradient(w*.5,h*.46,w*.24,w*.5,h*.5,Math.max(w,h)*.72);
+ vig.addColorStop(0,'rgba(255,244,230,0)');
+ vig.addColorStop(1,'rgba(92,62,54,.22)');
+ g.fillStyle=vig;g.fillRect(0,0,w,h);
+ const tex=new T.CanvasTexture(c);
+ tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+ return new T.MeshStandardMaterial({map:tex,roughness:.9,metalness:.02});
+}
+
 // Walls cut away in the overview, plus the wash station and retail shelf.
 function interior(T,room,h,refit){
  const {group,box,rod,oval,mesh,label,finishes,metal,dark,white,oak,glow}=h;
@@ -1357,9 +1390,8 @@ function interior(T,room,h,refit){
  for(let i=0;i<3;i++){
   const ad=group(right,1.37-i*1.385,2.054,.125);ad.userData.use='tools';
   box(ad,0,0,0,1.097,1.51,.074,metal);box(ad,0,0,.048,1.016,1.426,.034,white);
-  const tex=new T.Texture(pictures[faces[[5,0,3][i]].key]);tex.needsUpdate=true;tex.colorSpace=T.SRGBColorSpace;
-  mesh(ad,new T.PlaneGeometry(.938,1.02),new T.MeshBasicMaterial({map:tex}),0,.132,.071);
-  label(ad,['BAKIR','GÜL','GECE'][i],0,-.536,.072,.94,.218,'#ffe4c6','#643337')
+  const artMat=framedArtMaterial(T,pictures[faces[[5,0,3][i]].key],.88/1.24);
+  const panel=mesh(ad,new T.PlaneGeometry(.88,1.24),artMat,0,0,.071);panel.castShadow=false;
  }
  // The cutaway surfaces should not block the directional key light.
  inner.traverse(o=>o.castShadow=false);
@@ -1488,9 +1520,8 @@ function makeRoom(host){
    frame.rotation.z=refit?0:(k?-.045:.09);
    box(frame,0,0,0,.957,1.341,.083,refit?metal:dark);
    box(frame,0,0,.043,.856,1.242,.022,white);
-   const print=new T.Texture(pictures[faces[k===0?1:2].key+'2']);print.needsUpdate=true;print.colorSpace=T.SRGBColorSpace;
-   mesh(frame,new T.PlaneGeometry(.773,.843),new T.MeshBasicMaterial({map:print}),0,.138,.058);
-   label(frame,k?'COIFFURE':'BEAUTÉ',0,-.446,.061,.794,.224,'#ffe3c3','#582937')
+   const artMat=framedArtMaterial(T,pictures[faces[k===0?1:2].key+'2'],.73/1.06);
+   const panel=mesh(frame,new T.PlaneGeometry(.73,1.06),artMat,0,0,.058);panel.castShadow=false;
   }
   const clock=group(room,-4.423,2.291,2.243);clock.rotation.y=Math.PI/2;
   for(let n=0;n<2;n++)rod(clock,0,0,.052*n,.416-.052*n,.069,n?white:metal).rotation.x=Math.PI/2;
@@ -1751,7 +1782,27 @@ function makeRoom(host){
  };
  host.onlostpointercapture=()=>{drag=null;host.style.cursor='grab'};
  host.onpointerleave=()=>hint.hidden=true;
- host.onwheel=e=>{e.preventDefault();if(animating||tour.enabled)return;hint.hidden=true;zoom=clamp(zoom-e.deltaY*.001,.8,1.8);resize()};
+ host.onwheel=e=>{
+  e.preventDefault();
+  if(animating)return;
+  hint.hidden=true;
+  if(e.ctrlKey){
+   if(tour.enabled)return;
+   zoom=clamp(zoom*Math.exp(-e.deltaY*.006),.8,1.8);resize();return
+  }
+  if(isTouchpadWheel(e)){
+   if(tour.enabled){
+    const [a,b]=tour.orientation;
+    tour.look(e.deltaX*.6,e.deltaY*.6,a,b);
+    return;
+   }
+   angle=clamp(angle+e.deltaX*.0035,-.48,1.2);
+   tilt=clamp(tilt-e.deltaY*.003,.18,.92);
+   resize();return
+  }
+  if(tour.enabled)return;
+  zoom=clamp(zoom-e.deltaY*.001,.8,1.8);resize()
+ };
  window.addEventListener('resize',resize);
  build();
  return {scene,renderer,seat,build,walk,resize,get body(){return actor},get room(){return room},makeover(){},show(index,seated){lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}

@@ -1407,58 +1407,35 @@ function interior(T,room,h,refit){
 }
 
 // Render the polished mirror through an off-axis frustum matching its aperture.
-// Low-res (320x208, pixelRatio 1), throttled (~15-18 FPS / every 3rd frame), shadow-free,
-// and paused when out of range (>4.5 m), facing away, or idle in the avatar editor.
+// 512x512 (pixelRatio 1), smooth every-frame updates while in camera frustum,
+// shadow-free pass with full salon architecture and warm background preserved.
 function salonMirror(T,renderer,scene){
  const camera=new T.PerspectiveCamera();
- const target=new T.WebGLRenderTarget(320,208,{
+ const target=new T.WebGLRenderTarget(512,512,{
   minFilter:T.LinearFilter,magFilter:T.LinearFilter,
   generateMipmaps:false,depthBuffer:true,stencilBuffer:false
  });
  target.texture.repeat.x=-1;target.texture.offset.x=1;
  const material=new T.MeshBasicMaterial({map:target.texture,color:0xdce3de});
  const frustum=new T.Frustum(),projScreen=new T.Matrix4();
- const camDir=new T.Vector3(),toMirror=new T.Vector3();
- const lastPos=new T.Vector3(),lastDir=new T.Vector3();
- let hasFrame=false,frameSkip=0,lastUpdate=0,dirty=true;
- const MAX_DIST=4.5,FRAME_SKIP=3,MIN_MS=55;
+ const backdrop=new T.Color(0x3a262a);
+ let hasFrame=false;
  function update(eye,panel,active,opts={}){
   if(!panel.userData.glass)panel.userData.glass=panel.material;
   if(!active){panel.material=panel.userData.glass;return false}
   const {x,y,z}=eye.position,mz=panel.position.z+.03,depth=z-mz;
-  const dist=eye.position.distanceTo(panel.position);
-  if(depth<.01||dist>MAX_DIST){
-   panel.material=panel.userData.glass;return false
-  }
-  eye.getWorldDirection(camDir);
-  toMirror.subVectors(panel.position,eye.position).normalize();
-  const facing=camDir.dot(toMirror)>.12;
-  const inView=facing&&frustum.setFromProjectionMatrix(
+  if(depth<.01){panel.material=panel.userData.glass;return false}
+  const inView=frustum.setFromProjectionMatrix(
    projScreen.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
   ).intersectsObject(panel);
   if(!inView){
    panel.material=hasFrame?material:panel.userData.glass;return false
   }
-  const camMoved=!hasFrame||lastPos.distanceToSquared(eye.position)>1e-5||lastDir.dot(camDir)<.9998;
-  const now=performance.now();
-  let shouldRender=false;
-  if(opts.onDemand){
-   shouldRender=dirty||camMoved;
-  }else if(!hasFrame||dirty){
-   shouldRender=true;
-  }else{
-   frameSkip++;
-   if(frameSkip>=FRAME_SKIP&&now-lastUpdate>=MIN_MS)shouldRender=true;
-  }
-  if(!shouldRender){
-   panel.material=hasFrame?material:panel.userData.glass;return false
-  }
-  frameSkip=0;lastUpdate=now;dirty=false;
-  lastPos.copy(eye.position);lastDir.copy(camDir);
   camera.position.set(x,y,mz-depth);camera.rotation.y=Math.PI;
-  camera.projectionMatrix.makePerspective(x-1.17,x+1.17,2.695-y,1.175-y,depth+.002,11);
+  camera.projectionMatrix.makePerspective(x-1.17,x+1.17,2.695-y,1.175-y,depth+.002,30);
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   const prevShadows=renderer.shadowMap.enabled,prevAuto=renderer.shadowMap.autoUpdate;
+  const prevBg=scene.background;
   const hidden=[];
   if(opts.cull)for(const o of opts.cull){
    if(o&&o.visible){o.visible=false;hidden.push(o)}
@@ -1467,6 +1444,7 @@ function salonMirror(T,renderer,scene){
   panel.visible=false;
   renderer.shadowMap.enabled=false;
   renderer.shadowMap.autoUpdate=false;
+  if(!scene.background)scene.background=backdrop;
   try{
    renderer.setRenderTarget(target);
    renderer.render(scene,camera);
@@ -1476,14 +1454,14 @@ function salonMirror(T,renderer,scene){
    renderer.setRenderTarget(null);
    renderer.shadowMap.enabled=prevShadows;
    renderer.shadowMap.autoUpdate=prevAuto;
+   scene.background=prevBg;
    panel.visible=true;
    for(const o of hidden)o.visible=true;
    opts.after?.();
   }
   return true
  }
- update.invalidate=()=>{dirty=true};
- update.reset=()=>{dirty=true;hasFrame=false;frameSkip=0};
+ update.reset=()=>{hasFrame=false};
  return update
 }
 
@@ -1734,16 +1712,13 @@ function makeRoom(host){
    target.getContext('2d').drawImage(canvas,0,canvas.height-side,side,side,0,0,target.width,target.height)
   }finally{
    renderer.setViewport(0,0,canvas.width,canvas.height);
-   scene.add(avatar);avatar.visible=false;reflect.invalidate();draw()
+   scene.add(avatar);avatar.visible=false;draw()
   }
  }
  function reflection(view){
   const panel=room.userData.mirror;
-  const dist=view.position.distanceTo(panel.position);
-  const active=tour.enabled&&dist<=4.5&&(dist<3.6||save.shop.mirror);
-  const cull=room.userData.farRooms?room.userData.farRooms.concat(contents||[]):contents?[contents]:null;
-  reflect(view,panel,active,{
-   onDemand:dialog.open&&!!$('#avatarEditor'),
+  const cull=room.userData.mirrorCull?room.userData.mirrorCull.concat(contents||[]):contents?[contents]:null;
+  reflect(view,panel,tour.enabled,{
    cull,
    before(){
     avatar??=makeAvatar();
@@ -2051,7 +2026,6 @@ function makeRoom(host){
  function annex(inner){
   const wing=group(inner),rose=0x924059,cream=0xf3dac3;
   room.userData.wing=wing;
-  room.userData.farRooms=[];
   function portal(parent,x,z,title,open){
    const frame=group(parent,x,0,z);frame.rotation.y=Math.PI;
    frame.userData.use='rooms';
@@ -2087,12 +2061,12 @@ function makeRoom(host){
    if(!open)continue;
    const p=group(wing,x,0,5.1);
    p.name=key;
-   room.userData.farRooms.push(p);
    finish(p,3,3.9,1.95,cream);
    box(p,0,1.78,3.9,3,3.56,.13,key==='wash'?0x648780:rose);
    const chair=(u,z,yaw,model='chairCushion')=>{
     const seat=decorModel(p,{key:model,path:'assets/models/furniture/'+model+'.glb',height:.91});
-    seat.position.set(u,0,z);seat.rotation.y=yaw
+    seat.position.set(u,0,z);seat.rotation.y=yaw;
+    room.userData.mirrorCull.push(seat)
    };
    if(key==='lounge'){
     for(const s of [-1,1]){
@@ -2123,7 +2097,9 @@ function makeRoom(host){
     box(p,.67,1.83,3.71,1.25,1.3,.04,finishes.glass(true));
     rod(p,.93,1.21,3.49,.032,.35,dark);
     rod(p,.93,1.39,3.49,.09,.34,rose,.05).rotation.z=Math.PI/2;
-    for(let i=0;i<3;i++)rod(p,.2+i*.14,1.16,3.51,.057,.27,[white,rose,metal][i])
+    const washBottles=group(p);
+    for(let i=0;i<3;i++)rod(washBottles,.2+i*.14,1.16,3.51,.057,.27,[white,rose,metal][i]);
+    room.userData.mirrorCull.push(washBottles)
    }else{
     box(p,0,.78,2,.74,.09,1.31,white);
     for(const s of [-1,1]){
@@ -2136,13 +2112,15 @@ function makeRoom(host){
     box(p,0,.97,2.11,.28,.016,.01,new T.MeshBasicMaterial({color:0xbc96ff}));
     box(p,0,.965,2.28,.34,.025,.28,new T.MeshBasicMaterial({color:0xd8afff}));
     oval(p,0,.85,1.72,.3,.07,.12,0xe4a293);
+    const nailBottles=group(p);
     for(const y of [1.36,1.89]){
      box(p,0,y,3.72,2.2,.055,.22,metal);
      for(let i=-4;i<=4;i++){
-      rod(p,i*.23,y+.1,3.71,.063,.15,[0xf19189,white,0x702448,0xcf344a,0xb099db][(i+4+(y>1.5?2:0))%5]);
-      rod(p,i*.23,y+.24,3.71,.036,.13,dark)
+      rod(nailBottles,i*.23,y+.1,3.71,.063,.15,[0xf19189,white,0x702448,0xcf344a,0xb099db][(i+4+(y>1.5?2:0))%5]);
+      rod(nailBottles,i*.23,y+.24,3.71,.036,.13,dark)
      }
     }
+    room.userData.mirrorCull.push(nailBottles)
    }
   }
  }
@@ -2167,7 +2145,7 @@ function makeRoom(host){
  }
  function build(){
   if(room?.userData.mirror)reflect(camera,room.userData.mirror,false);reflect.reset();
-  companions.clear();dispose(room);room=group(scene);
+  companions.clear();dispose(room);room=group(scene);room.userData.mirrorCull=[];
   const fixed=save.shop.floor,refit=save.shop.walls,pro=save.shop.chair,vanity=save.shop.mirror;
   let seed=52;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const plaster=refit?0xe5b4a5:0xb3a18b,trim=refit?0x633438:0x524941;
@@ -2233,10 +2211,12 @@ function makeRoom(host){
    for(let i=0;i<6;i++)for(let x of [-1.22,1.22])oval(room,x,1.32+i*.249,-2.63,.067,.067,.067,glow());
    for(let i=-4;i<5;i++)oval(room,i*.248,2.73,-2.63,.06,.06,.06,glow());
   }
+  const bottles=group(room);bottles.userData.use='tools';
   for(let j=0;j<(save.shop.tools?14:5);j++){
    const x=(j%2?-1:1)*(.78+rand()*.85),h=.13+rand()*.25,z=-2.1-rand()*.45;
-   rod(room,x,1.01+h*.5,z,.06,h,[0xffded1,0xb14553,0x495c4a,0xc88c65][j%4]);rod(room,x,1.05+h,z,.045,.08,metal);
+   rod(bottles,x,1.01+h*.5,z,.06,h,[0xffded1,0xb14553,0x495c4a,0xc88c65][j%4]);rod(bottles,x,1.05+h,z,.045,.08,metal);
   }
+  room.userData.mirrorCull.push(bottles);
   for(let obj of room.children)if(obj.position.z< -1.90&&obj.position.y>0&&obj.position.y<1.35&&Math.abs(obj.position.x)<1.91&&!obj.userData.use&&obj.geometry?.parameters?.width<4)obj.userData.use='tools';
   const chair=group(room,0,0,-.47);
   room.userData.chair=chair;
@@ -2327,7 +2307,7 @@ function makeRoom(host){
    for(let i=0;i<5;i++)rod(room,-1.45+i*.086,1.139,-.49,.029,.29,dark)
   }
   if(save.shop.edges){
-   const contour=group(room,-.46,1.015,-2.19);
+   const contour=group(room,-.46,1.015,-2.19);room.userData.mirrorCull.push(contour);
    rod(contour,0,.094,0,.084,.182,metal);
    for(let j=0;j<6;j++){
     const pencil=group(contour,0,.05,0);
@@ -2337,7 +2317,7 @@ function makeRoom(host){
    }
   }
   if(save.shop.slant){
-   const kit=group(room,.498,1.01,-2.284);
+   const kit=group(room,.498,1.01,-2.284);room.userData.mirrorCull.push(kit);
    box(kit,0,.03,0,.36,.053,.2,metal);
    for(let j=-1;j<=1;j++){
     const brush=group(kit,j*.103,.045,0);
@@ -2381,6 +2361,7 @@ function makeRoom(host){
    const piece=decorModel(room,item);
    piece.position.set(item.x,.005,item.z);piece.rotation.y=item.yaw||0;
    piece.userData.use='decor';
+   if(item.z>2&&item.key!=='lampRoundFloor')room.userData.mirrorCull.push(piece);
   }
   furnishPrestige(T,room,{box,rod,group,label,metal,dark,white,oval});
   syncPets();tour.fix();lightHour();resize()
@@ -2395,8 +2376,7 @@ function makeRoom(host){
   sun.position.set([4,2,-2,-4,-2][t],[9,11,10,7,7][t],[5,4,4,4,5][t]);
   sun.intensity=[2.25,2.31,2.35,2.07,1.18][t];
   for(const s of room.userData.sconces)s.intensity=[.56,.18,.18,1.18,3.9][t];
-  for(const pane of room.userData.panes)pane.material=finishes.street(pane.position.x,t);
-  reflect.invalidate()
+  for(const pane of room.userData.panes)pane.material=finishes.street(pane.position.x,t)
  }
  function createGuest(index,who=visitor()){
   dispose(person);guest=index;

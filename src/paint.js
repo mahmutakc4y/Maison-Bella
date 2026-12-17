@@ -369,7 +369,7 @@ function groom(a,p,q){
  };
  const candidates=strayHairs().filter(h=>h.removed===!!a.erase&&distance(h)<a.r).sort((l,r)=>distance(l)-distance(r));
  for(const h of candidates){
-  h.removed=!a.erase;painted=true;
+  h.removed=!a.erase;painted=true;removedHairs++;
   if(a.id===23)break;
  }
  if(!a.erase&&mask(7,1)[Math.round(q[1])*S+Math.round(q[0])]>110)browWarning=painted=true;
@@ -439,6 +439,7 @@ function render(x=0,y=0,w=S,h=S){
  sculpture?.paint();
 }
 // Each stroke deposits at most its selected opacity, regardless of pointer frequency.
+let pigmentArea=0,removedHairs=0;
 let dirty,strokeMask,brushColor,painted,softInk;
 // Blur premultiplied pigment, then brush the softened sample into the existing
 // layer. The portrait underneath never goes through this filter.
@@ -450,7 +451,13 @@ function smoothSample(ink,r){
  src.canvas.width=dst.canvas.width=0;
  return sample;
 }
+// Integrate coverage, not pointer-event count. Replays never debit inventory.
+export function strokeCost(capacity){
+ const load=pigmentArea/capacity;
+ return {stock:.35+load*1.65,tool:.28+load*.52+removedHairs*.48};
+}
 function beginStroke(action){
+ pigmentArea=removedHairs=0;
  const {id,mode,color}=action;
  if(id>=23){browWarning=painted=false;dirty=null;return}
  if(!layers[id])layers[id]={ink:new Uint8ClampedArray(S*S*4),finish:new Uint8Array(S*S)};
@@ -521,6 +528,7 @@ function line(a,x,y,u,v){
   }
   const next=prev*(1-delta)+delta*lim;
   if(next<.5)continue;
+  pigmentArea+=(amount-old)*lim/65025;
   const ratio=delta*lim/next;
   for(let c=0;c<3;c++)ink[p+c]+=(brushColor[c]-ink[p+c])*ratio;
   ink[p+3]=next;if(ratio>.19||prev===0)finish[i]=mode;painted=true;

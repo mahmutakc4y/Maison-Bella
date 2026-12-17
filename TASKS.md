@@ -43,3 +43,14 @@ Her fazda JavaScript sözdizimi ve Edge/WebGL çalışma kontrolleri geçti. Ön
 Kasa bölmeleri mevcut `save.coins` bakiyesinden hesaplanır. Eksik para üstü kabul edilirse deftere alınan nakit ile iade edilen tutarın farkı yazılır.
 
 Tüm modüllerde sözdizimi kontrolü ve Edge/WebGL testleri geçti. Masaüstünde 77 ₺ kart ve 150 ₺ nakitten 73 ₺ para üstü, 390 × 844 görünümde erkek GLB referansı ve boş kasa diyaloğu sınandı.
+
+## Paket 5 — Sarf malzemeleri, dekorasyon ve evcil hayvanlar
+
+- [x] **24. Ürün ve araç ömrü, salon dekorasyonu ve evcil hayvanlar** — Kariyerde uygulanan miktara göre ürün tüketimi, %25 altında hassasiyet kaybı, dolum ve yenileme mağazası, satın alınabilir beş dekor, iki kedi ve dört köpek, renkli tasmalar, mama ve sevme etkileşimleri.
+
+Mevcut kayıtlar tam stokla başlar. Serbest mod, referans oluşturma ve geçmişi oynatma stok tüketmez. Giderler mevcut `save.coins` bakiyesinden düşülür ve kasa defterine yazılır. En az %72 memnuniyette her dekor randevu başına 1 ₺ prestij geliri sağlar.
+
+- `assets/models/furniture/` içindeki 140 GLB arasından `loungeChairRelax.glb`, `pottedPlant.glb`, `bookcaseOpen.glb`, `lampRoundFloor.glb` ve `rugRound.glb` kullanılır.
+- `assets/models/pets/` içindeki `cat_01.glb` oturan, `cat_02.glb` yürüyen kediler içindir. Köpekler `dog_01.glb`, `dog_02.glb`, `dog_03.glb` ve `dog_04.glb` modellerini kullanır.
+
+Sözdizimi ve Edge/WebGL testleri geçti. Stok tükenmesi, geri alma ve yineleme, bakım ve kaş araçları, alışveriş, prestij, kayıt yükleme, model yükleyicisi olmadan alternatifler, mobil mağaza, altı hayvanın hareketi, F ve tıklama ile etkileşim, kalp efekti ve mama tüketimi sınandı.

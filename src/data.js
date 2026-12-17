@@ -632,3 +632,33 @@ export const changeReplies=[
  'Bozuklar da mı makyaja gitti? Hadi, bu seferlik olsun!',
  'Haha, helal olsun bacım! Güzelliğime sayalım.'
 ];
+
+// Accessories are reusable. Rinsing uses tap water, grooming only wears tools.
+export const supplies=products.map((p,k)=>({
+ stock:![11,19,21,23,24].includes(k),
+ tool:![11,19,21].includes(k),
+ refill:k>=20?6:k===10?15:9,
+ replace:k>=23?10:14,
+ capacity:[0,10,20,22].includes(k)?150000:30000
+}));
+
+export const furniture=[
+ {key:'loungeChairRelax',name:'Gül kurusu berjer',location:'Giriş köşesi',cost:115,x:-3.79,z:-.83,yaw:1.26,height:.91,space:[.56,.48]},
+ {key:'pottedPlant',name:'Seramikte agav',location:'Yıkama istasyonunun yanı',cost:45,x:-3.92,z:2.5,height:1.31,space:[.27,.27]},
+ {key:'bookcaseOpen',name:'Meşe raf',location:'Kanepenin arkası',cost:90,x:3.58,z:-2.46,height:1.48,space:[.39,.24]},
+ {key:'lampRoundFloor',name:'Pirinç lambader',location:'Okuma köşesi',cost:80,x:-2.93,z:-1.46,height:1.7,space:[.2,.2]},
+ {key:'rugRound',name:'Kadife halı',location:'Berjerin önü',cost:65,x:-2.63,z:-.55,height:.016}
+].map(item=>({...item,path:'assets/models/furniture/'+item.key+'.glb'}));
+
+// Neck position and radius in fractions of standing height, facing +Z.
+export const pets=[
+ {key:'ginger',name:'Tarçın',breed:'Sarman',cat:true,coat:0xdb8441,height:.48,cost:65},
+ {key:'blue',name:'Duman',breed:'Rus mavisi',cat:true,coat:0x878fa3,height:.46,cost:65},
+ {key:'dog_01',name:'Badem',breed:'Beagle',coat:0xab6535,height:.51,cost:85,neck:[.7,.31,.136]},
+ {key:'dog_02',name:'Gece',breed:'Husky',coat:0x414957,height:.61,cost:110,neck:[.68,.31,.133]},
+ {key:'dog_03',name:'Pamuk',breed:'Kaniş',coat:0xffefde,height:.52,cost:90,neck:[.68,.23,.13]},
+ {key:'dog_04',name:'Bal',breed:'Shiba Inu',coat:0xcf803a,height:.54,cost:95,neck:[.695,.33,.145]}
+].map(p=>({...p,path:'assets/models/pets/'+(p.cat?'cat_02':p.key)+'.glb'}));
+export const collars=[
+ {name:'Nar',color:0xe43354},{name:'Turkuaz',color:0x16c3bd},{name:'Leylak',color:0x9652ea}
+];

@@ -74,6 +74,23 @@ function tone(freq, when = 0, len = .35, gain = .055) {
  o.stop(t + len + .05);
 }
 
+// A soft rising meow or two short yips through the existing effects bus.
+export function petSound(cat){
+ if(!playing||!audio)return;
+ const start=audio.currentTime;
+ for(let i=0;i<(cat?1:2);i++){
+  const osc=audio.createOscillator(),gain=audio.createGain();
+  const t=start+i*.175,end=t+(cat?.47:.14);
+  osc.type='triangle';
+  osc.frequency.setValueAtTime(cat?490:270+i*45,t);
+  osc.frequency.exponentialRampToValueAtTime(cat?820:495,t+(cat?.15:.035));
+  osc.frequency.exponentialRampToValueAtTime(cat?560:225,end);
+  gain.gain.setValueAtTime(.0001,t);
+  gain.gain.exponentialRampToValueAtTime(.065,t+.03);
+  gain.gain.exponentialRampToValueAtTime(.0001,end);
+  osc.connect(gain).connect(sfxGain);osc.start(t);osc.stop(end);
+ }
+}
 function voice(midi, when = 0, len = 1.4, gain = 0.032, type = 'sine', cutoff = 1600, detune = 0) {
  if (!playing || !audio) return;
  const t = audio.currentTime + when;

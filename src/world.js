@@ -1,16 +1,16 @@
 import {
- $, S, clamp, faces, irises, landmarks, products, art, pictures, faceShells, cashValues, drawerStock,
+ $, S, clamp, faces, irises, landmarks, products, art, pictures, faceShells, pets, collars, furniture, cashValues, drawerStock,
  baseIndex, icon, order, dialog, brief, stage
 } from './data.js';
 import { tone, footfall, doorChime, getRadioState, onRadioChange } from './audio.js';
-import { createTour, isTouchpadWheel, hideCursor, coords, layout, toggleCompare, current } from './player.js';
+import { createTour, allowed, isTouchpadWheel, hideCursor, coords, layout, toggleCompare, current } from './player.js';
 import {
  sculpture, turnFace, sampleComplexion, sculptIdentity, skinColor,
  hairPigment, silk, hairCanvas
 } from './scene.js';
 import { face, style, layers, preview, render, asHex } from './paint.js';
 import {
- toolsUI, showGuide, hideGuide, displayHour, schedulePanel, tillPanel, radioPanel, visitor
+ petPanel, toolsUI, showGuide, hideGuide, displayHour, schedulePanel, tillPanel, radioPanel, visitor
 } from './ui.js';
 import { save, id, settings, accessory, choose, start, storePanel } from './main.js';
 
@@ -1428,6 +1428,61 @@ function salonMirror(T,renderer,scene){
  }
 }
 
+// Rigged dogs provide clips. Static meshes use a short alternating stride
+// below the shoulders, preserving the original vertex positions at rest.
+function petGait(T,asset,band,color){
+ const root=asset.scene;
+ if(asset.animations.some(a=>a.name==='Walk')){
+  const mixer=new T.AnimationMixer(root);
+  const clips=new Map(asset.animations.map(a=>[a.name,a]));
+  const neck=root.getObjectByName('Neck2'),point=new T.Vector3();
+  let active;
+  return (dt,time,moving,eating)=>{
+   const action=mixer.clipAction(clips.get(eating?'Eating':moving?'Walk':'Idle'));
+   if(active!==action){
+    active?.fadeOut(.18);
+    action.reset().fadeIn(.18).play();active=action;
+   }
+   mixer.update(dt);
+   if(color&&neck){
+    neck.getWorldPosition(point);
+    band.position.copy(band.parent.worldToLocal(point));
+   }
+  };
+ }
+ const legs=[];
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  const pos=o.geometry.attributes.position;
+  o.geometry.computeBoundingBox();
+  const {min,max}=o.geometry.boundingBox,h=max.y-min.y;
+  const vertices=[];
+  for(let i=0;i<pos.count;i++){
+   const y=pos.getY(i),z=pos.getZ(i),x=pos.getX(i);
+   const weight=clamp(1-(y-min.y)/(.36*h));
+   // Fold the hind legs under the hips when the animal settles.
+   const rear=clamp((.12-z/h)*2.6);
+   const drop=rear*Math.min(.24*h,(y-min.y)*.68);
+   if(weight>0||rear>0)vertices.push({i,y,z,weight,drop,rear,side:Math.sign(x*z)});
+  }
+  legs.push({pos,vertices,h});
+ });
+ let sitting=0;
+ return (dt,time,walking,eating)=>{
+  sitting+=((walking||eating?0:1)-sitting)*Math.min(1,dt*5);
+  for(const {pos,vertices,h} of legs){
+   for(const {i,y,z,weight,side,drop,rear} of vertices){
+    const phase=time*12+(side>0?Math.PI:0);
+    const swing=walking?Math.sin(phase):0;
+    const lift=walking?Math.max(0,Math.cos(phase)):0;
+    pos.setY(i,y+h*weight*.062*lift-drop*sitting);
+    pos.setZ(i,z+h*(weight*swing*.112+rear*sitting*(.09+.15*weight)));
+   }
+   pos.needsUpdate=true;
+  }
+ };
+}
+
 // Three.js shop, one unit = one metre. The chair faces the open side of the room.
 function makeRoom(host){
  const T=window.THREE, scene=new T.Scene(), camera=new T.OrthographicCamera(-6,6,5,-5,.1,80);
@@ -1456,7 +1511,7 @@ function makeRoom(host){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
   const m=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),x,y,z);m.castShadow=false;return m
  }
- function dispose(g){if(!g)return;g.traverse(a=>{a.geometry?.dispose();a.material?.map?.dispose();a.material?.dispose()});g.removeFromParent()}
+ function dispose(g){if(!g)return;g.traverse(a=>{a.skeleton?.dispose();a.geometry?.dispose();a.material?.map?.dispose();a.material?.dispose()});g.removeFromParent()}
  function resize(){
   if(!host.clientWidth)return;
   const w=host.clientWidth,h=host.clientHeight,a=w/h,y=Math.max(5.08,5.9/a)/zoom;
@@ -1570,10 +1625,266 @@ function makeRoom(host){
    $('#cross').classList.toggle('found',!!center)
   }
  }
+ // Start with a usable object, then swap in the GLB only if its owner still exists.
+ function modelSlot(parent,item,fallback,loaded,refresh=draw){
+  const slot=group(parent),standIn=group(slot);
+  fallback(standIn);
+  if(!T.GLTFLoader)return slot;
+  new T.GLTFLoader().loadAsync(item.path).then(asset=>{
+   const model=asset.scene;
+   let owner=slot;
+   while(owner.parent)owner=owner.parent;
+   if(!owner.isScene){dispose(model);return}
+   model.updateMatrixWorld(true);
+   const bounds=new T.Box3().setFromObject(model,true);
+   const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+   if(!(size.y>0&&Number.isFinite(size.y)))throw Error('Geçersiz model boyutu');
+   model.position.sub(center);model.position.y+=size.y/2;
+   const normalized=new T.Group();
+   normalized.scale.setScalar(item.height/size.y);
+   normalized.add(model);
+   model.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+   loaded?.(normalized,asset);
+   dispose(standIn);slot.add(normalized);slot.userData.loaded=item.key;
+   refresh();
+  }).catch(err=>console.warn(item.path+' yüklenemedi, salon modeli kullanılıyor.',err));
+  return slot;
+ }
+ function petModel(parent,item,refresh=draw){
+  const {cat,height,coat,key}=item;
+  const body=group(parent);
+  const color=collars[save.pets[key]?.collar]?.color;
+  const band=group(body);
+  if(color){
+   const [y,z,r]=item.neck||[.53,.32,.118];
+   band.position.set(0,y*height,z*height);band.rotation.x=.61;
+   rod(band,0,0,0,r*height,.047,color);
+   oval(band,0,-.026,r*height,.018,.021,.008,metal);
+  }
+  let gait,rest,back,fold=0;
+  const feet=[];
+  function fallback(p){
+   const shape=group(p);shape.scale.setScalar(height);
+   function ball(x,y,z,w,h,d,c){
+    const o=mesh(shape,new T.IcosahedronGeometry(1,1),c,x,y,z);
+    o.scale.set(w,h,d);return o;
+   }
+   back=ball(0,.39,0,.216,.23,.38,coat);
+   ball(0,.7,.32,.263,.246,.24,coat);
+   for(const side of [-1,1]){
+    for(const z of [-.21,.21])feet.push(ball(.119*side,.19,z,.078,.19,.075,coat));
+    ball(.1*side,.73,.538,.035,.046,.029,0x241524);
+    if(cat)mesh(shape,new T.ConeGeometry(.113,.216,4),coat,side*.15,.92,.31);
+    else ball(.234*side,.694,.264,.084,.193,.133,0x654139);
+   }
+   ball(0,.644,.523,.133,.086,.104,white);
+   ball(0,.68,.621,.043,.031,.03,0x322228);
+   ball(0,.53,-.368,.052,.245,.054,coat).rotation.x=-.62;
+   band.position.set(0,.545*height,.254*height);band.scale.setScalar(1.45);
+  }
+  const standing=modelSlot(body,item,fallback,(model,asset)=>{
+   const [y,z]=item.neck||[.53,.32];
+   band.position.set(0,y*height,z*height);band.scale.setScalar(1);
+   feet.length=0;back=null;
+   if(cat&&key==='ginger')model.traverse(o=>{
+    if(o.isMesh)o.material.color.setRGB(2.8,1.12,.5);
+   });
+   gait=petGait(T,asset,band,color);
+  },refresh);
+  if(cat&&parent.parent===room){
+   rest=modelSlot(body,{...item,key:'cat_01',path:'assets/models/pets/cat_01.glb',height:height*.91},()=>{},model=>{
+    model.rotation.y=-Math.PI/2;
+    if(key==='blue')model.traverse(o=>{
+     if(!o.isMesh)return;
+     if(o.material.name==='body')o.material.color.setHex(coat);
+     if(o.material.name==='spot')o.material.color.setHex(0x5a6174);
+    });
+   },refresh);
+   rest.visible=false;
+  }
+  return {body,pose(dt,time,walking,eating){
+   const seated=rest?.userData.loaded&&!walking&&!eating;
+   if(rest)rest.visible=!!seated;
+   standing.visible=!seated;
+   if(cat&&standing.userData.loaded){
+    band.position.set(0,(seated?.56:.53)*height,(seated?.306:.32)*height);
+    band.rotation.x=seated?.21:.61;
+   }
+   if(!seated)gait?.(dt,time,walking,eating);
+   if(back){
+    fold+=((walking||eating?0:1)-fold)*Math.min(1,dt*6);
+    back.rotation.x=-fold*.44;back.position.y=.39-fold*.085;
+   }
+   for(const foot of feet){
+    if(foot.position.z<0){
+     foot.position.y=.19-fold*.088;foot.position.z=-.21+fold*.1;
+     foot.scale.y=.19-fold*.088;
+    }
+    foot.rotation.x=walking?Math.sin(time*12)*Math.sign(foot.position.x*foot.position.z)*.56:0;
+   }
+  }};
+ }
+ const companions=new Map();
+ let petFrame=0,lastPetFrame=0;
+ function foodBowl(parent){
+  const bowl=group(parent);
+  rod(bowl,0,.04,0,.106,.08,0xbd4057,.135);
+  rod(bowl,0,.082,0,.111,.012,metal);
+  rod(bowl,0,.089,0,.094,.008,dark);
+  for(let i=0;i<34;i++){
+   const a=i*2.4,r=.083*Math.sqrt(i/34);
+   mesh(bowl,new T.IcosahedronGeometry(.016),i%2?0xa6532a:0xd99349,r*Math.sin(a),.115-r*.23,r*Math.cos(a));
+  }
+  return bowl;
+ }
+ function heart(parent){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
+  const ctx=canvas.getContext('2d');
+  ctx.font='bold 76px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineWidth=5;ctx.strokeStyle='#fff2dc';ctx.strokeText('♥',48,48);
+  ctx.fillStyle='#ef4165';ctx.fillText('♥',48,48);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const sprite=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}));
+  sprite.visible=false;parent.add(sprite);return sprite;
+ }
+ function syncPets(){
+  const starts=[[-1.56,1.2],[.93,1.68],[-2.61,.67],[-.42,.88],[-.46,1.94],[-3.64,1.25]];
+  pets.forEach((item,i)=>{
+   const state=save.pets[item.key];
+   if(!state)return;
+   const old=companions.get(item.key);
+   if(old&&old.collar===state.collar)return;
+   const start=old?[old.root.position.x,old.root.position.z]:starts[i];
+   if(old)dispose(old.root);
+   const [x,z]=[start,...starts].find(([a,b])=>clearPath(old,a,b))||start;
+   const root=group(room,x,.034,z);
+   root.userData.use='pet:'+item.key;
+   const {body,pose}=petModel(root,item);
+   const pet={item,root,body,pose,heart:heart(root),collar:state.collar,
+    angle:0,moving:false,timer:.5+Math.random()*2,joy:0,eating:false};
+   companions.set(item.key,pet);
+  });
+  if(companions.size&&!petFrame)petFrame=requestAnimationFrame(movePets);
+ }
+ function clearPath(pet,x,z){
+  if(!allowed(x,z,.13))return false;
+  for(const other of companions.values()){
+   if(other===pet)continue;
+   const p=other.root.position;
+   if(Math.hypot(p.x-x,p.z-z)<.72)return false;
+  }
+  return true;
+ }
+ function chooseRoute(pet){
+  const {position}=pet.root;
+  if(pet.moving&&Math.random()<.42){
+   pet.moving=false;pet.timer=2+Math.random()*4;return;
+  }
+  // Probe the complete segment before committing to a heading.
+  for(let i=0;i<16;i++){
+   const a=Math.random()*Math.PI*2,steps=6+Math.floor(Math.random()*20);
+   const dx=.12*Math.sin(a),dz=.12*Math.cos(a);
+   let n=1;
+   while(n<=steps&&clearPath(pet,position.x+n*dx,position.z+n*dz))n++;
+   if(n<6)continue;
+   pet.angle=a;pet.moving=true;pet.timer=(n-1)*.12/.51;return;
+  }
+  pet.timer=1;pet.moving=false;
+ }
+ function movePets(now){
+  petFrame=companions.size?requestAnimationFrame(movePets):0;
+  if(now-lastPetFrame<42)return;
+  const dt=Math.min(.12,(now-lastPetFrame)/1000);lastPetFrame=now;
+  if(document.hidden||$('#shop').hidden||dialog.open||animating||transaction||!companions.size)return;
+  const time=now/1000;
+  for(const pet of companions.values()){
+   const {root,body,heart,item}=pet,p=root.position;
+   pet.timer-=dt;pet.joy=Math.max(0,pet.joy-dt);
+   if(pet.timer<=0)chooseRoute(pet);
+   const angle=pet.angle-root.rotation.y;
+   const turn=Math.atan2(Math.sin(angle),Math.cos(angle));
+   root.rotation.y+=clamp(turn,-dt*5,dt*5);
+   const walking=pet.moving&&Math.abs(turn)<.18;
+   if(walking){
+    const x=p.x+Math.sin(pet.angle)*dt*.51,z=p.z+Math.cos(pet.angle)*dt*.51;
+    if(clearPath(pet,x,z)){p.x=x;p.z=z}
+    else pet.timer=0;
+   }else if(pet.moving)pet.timer+=dt;
+   const onMat=p.x< -2.97&&p.z>-.04&&p.z<1.54;
+   const onRug=save.decor.rugRound&&Math.hypot(p.x+2.63,p.z+.55)<.736;
+   const onCarpet=save.shop.floor&&Math.abs(p.x)<1.84&&Math.abs(p.z-.04)<1.37;
+   p.y=onMat||onCarpet?.034:onRug?.022:.005;
+   const joy=pet.joy/2,eating=pet.eating&&joy>0;
+   if(pet.bowl)pet.bowl.visible=eating;
+   heart.visible=joy>0;
+   if(heart.visible){
+    heart.scale.setScalar(.32+.06*Math.sin(time*12));heart.material.opacity=Math.min(1,joy*3);
+    heart.position.set(0,item.height+.15+.35*(1-joy),0);
+   }
+   body.position.y=walking?.016*Math.abs(Math.sin(time*12)):eating?0:joy*.08*Math.abs(Math.sin(time*9));
+   body.rotation.z=joy*.12*Math.sin(time*13);
+   body.rotation.x=eating?.12+.07*Math.sin(time*11):0;
+   pet.pose(dt,time,walking,eating);
+  }
+  draw();
+ }
+ function greetPet(key){
+  const pet=companions.get(key);
+  if(!pet)return;
+  petPanel(pet.item,eat=>{
+   pet.moving=false;pet.timer=2.5;pet.joy=2;pet.eating=eat;
+   if(eat){
+    if(!pet.bowl)pet.bowl=foodBowl(pet.root);
+    pet.bowl.position.z=pet.item.height*.48;
+   }
+  });
+ }
+ function refreshDrawer(){
+  if($('#shop').hidden||transaction)return;
+  updatePayment(drawerStock(save.coins),[]);draw();
+ }
+ function decorModel(parent,item,refresh){
+  const {key}=item;
+  const rose=0xa34d60;
+  const slot=modelSlot(parent,item,p=>{
+   if(key==='rugRound'){
+    rod(p,0,.006,0,.74,.012,metal);rod(p,0,.014,0,.705,.006,rose);
+   }else if(key==='pottedPlant'){
+    rod(p,0,.227,0,.225,.454,0xe8be9e,.14);
+    for(let i=0;i<11;i++){
+     const leaf=group(p,0,.42,0);leaf.rotation.y=i*2.4;
+     oval(leaf,0,.346,.08,.056,.43,.052,i%2?0x476d54:0x648966).rotation.x=.19+i*.028;
+    }
+   }else if(key==='lampRoundFloor'){
+    rod(p,0,.03,0,.18,.06,metal);rod(p,0,.75,0,.022,1.5,metal);
+    rod(p,0,1.51,0,.153,.36,glow(),.21);
+   }else if(key==='bookcaseOpen'){
+    for(const x of [-.32,.32])box(p,x,.74,0,.04,1.48,.39,oak);
+    for(let i=0;i<4;i++)box(p,0,.08+i*.45,0,.66,.04,.38,oak);
+   }else{
+    for(const x of [-.28,.28])for(const z of [-.25,.25])rod(p,x,.13,z,.029,.26,metal);
+    box(p,0,.34,0,.7,.22,.73,rose);box(p,0,.64,-.32,.7,.55,.13,rose);
+    for(const x of [-.318,.318])box(p,x,.52,0,.094,.23,.65,rose);
+   }
+  },normalized=>{
+   const colors={wood:0xaf7350,woodDark:0x76442c,plant:0x628760,metal,carpet:rose,carpetDarker:0x773546};
+   normalized.traverse(o=>{
+    if(!o.isMesh)return;
+    const m=o.material;
+    if(colors[m.name])m.color.setHex(colors[m.name]);
+    if(m.name==='lamp')m.emissive.setHex(0xffce81);
+   });
+  },refresh);
+  if(key==='lampRoundFloor'){
+   const light=new T.PointLight(0xffcf94,1.6,2.8);
+   light.position.y=1.49;slot.add(light);
+  }
+  return slot;
+ }
  const glow=()=>new T.MeshBasicMaterial({color:0xfff1c8});
  function build(){
   if(room?.userData.mirror)reflect(camera,room.userData.mirror,false);
-  dispose(room);room=group(scene);
+  companions.clear();dispose(room);room=group(scene);
   const fixed=save.shop.floor,refit=save.shop.walls,pro=save.shop.chair,vanity=save.shop.mirror;
   let seed=52;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const plaster=refit?0xe5b4a5:0xb3a18b,trim=refit?0x633438:0x524941;
@@ -1778,8 +2089,13 @@ function makeRoom(host){
    fixture.add(lamp);room.userData.sconces.push(lamp)
   }
   room.userData.inner=interior(T,room,{group,box,rod,oval,mesh,label,finishes,metal,dark,white,oak,glow},refit);
+  for(const item of furniture)if(save.decor[item.key]){
+   const piece=decorModel(room,item);
+   piece.position.set(item.x,.005,item.z);piece.rotation.y=item.yaw||0;
+   piece.userData.use='decor';
+  }
   furnishPrestige(T,room,{box,rod,group,label,metal,dark,white,oval});
-  tour.fix();lightHour();resize()
+  syncPets();tour.fix();lightHour();resize()
  }
  function lightHour(){
   const t=displayHour();
@@ -1892,8 +2208,9 @@ function makeRoom(host){
   while(object){if(object.userData.use)return object.userData.use;object=object.parent}
  }
  function interactionName(key){
+  if(!transaction&&key.startsWith('pet:'))return companions.get(key.slice(4)).item.name+' · Sev / Mama ver';
   if(transaction)return key==='pos'?'POS':typeof key==='number'?key+' ₺':'Kasaya yaklaş';
-  return ({work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',room:'Tadilat',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
+  return ({work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',room:'Tadilat',decor:'Dekorasyon',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
  }
  function hover(e){
   const target=targetAt(e);
@@ -1926,6 +2243,7 @@ function makeRoom(host){
    else if(key==='till'||key==='work')focusPayment();
    return;
   }
+  if(key?.startsWith('pet:'))return greetPet(key.slice(4));
   if(key==='work'||key==='station')$('#work').click();
   else if(key==='till')tillPanel();
   else if(key==='radio')radioPanel();
@@ -1964,7 +2282,7 @@ function makeRoom(host){
   }
  });
  build();
- return {scene,renderer,seat,build,walk,resize,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){updatePayment(drawerStock(save.coins),[]);lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
+ return {scene,renderer,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){updatePayment(drawerStock(save.coins),[]);lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
 }
 
 

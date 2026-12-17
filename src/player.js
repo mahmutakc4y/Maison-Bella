@@ -1,5 +1,5 @@
 import {
- $, $$, S, clamp, products, art, lightFilters, dialog, brief, stage, ring, viewAngles
+ $, $$, S, clamp, products, supplies, furniture, art, lightFilters, dialog, brief, stage, ring, viewAngles
 } from './data.js';
 import { tone, brushNoise, footfall, playing } from './audio.js';
 import { station, triangles } from './world.js';
@@ -8,12 +8,12 @@ import {
 } from './scene.js';
 import {
  face, layers, preview, setPreview, splitAt, setSplitAt, eyesClosed, setEyes,
- beginStroke, segment, flush, render, painted, sampling, readSample, cancelSample,
+ beginStroke, strokeCost, segment, flush, render, painted, sampling, readSample, cancelSample,
  mixPanel, pressureTip
 } from './paint.js';
 import { toolsUI, hideGuide, showGuide, tipParams, toast, settingsPanel } from './ui.js';
 import {
- save, id, config, accessory, sym, lock, erase, blend,
+ save, levels, id, config, accessory, sym, lock, erase, blend,
  setErase, setBlend, walking, commit, historyStep, persist, enterRoom
 } from './main.js';
 
@@ -97,6 +97,21 @@ function updateCursor(){
  g.strokeStyle='#26192196';g.lineWidth=2.2;g.stroke();g.strokeStyle='#fff9ee';g.lineWidth=1;g.stroke();g.restore()
 }
 
+// Share the salon footprints with the pets and allow extra clearance for turns.
+const fixed=[
+ [-.73,.73,-1.13,.46],[.28,1.14,-.58,.2],[-2.03,2.03,-3,-1.67],[1.66,4.48,1.05,2.51],
+ [2.72,4.43,-2.02,.68],[-4.02,-2.97,-2.76,-1.6],[1.7,2.76,-2.7,-1.57],
+ [-3.56,-1.56,1.85,3]
+];
+const trolley=[-1.81,-.76,-1.02,.02],pump=[1,2.07,-1.17,-.15],cabinet=[-3.01,-1.77,-3,-2.01];
+export function allowed(u,v,margin=0){
+ if(Math.abs(u)>4.06-margin||v>2.67-margin||v< -2.51+margin)return false;
+ function block([l,r,b,t]){return u>l-margin&&u<r+margin&&v>b-margin&&v<t+margin}
+ if(fixed.some(block)||save.shop.tools&&block(trolley)||save.shop.air&&block(pump)||save.shop.cabinet&&block(cabinet))return false;
+ return !furniture.some(({key,x,z,space})=>space&&save.decor[key]&&
+  Math.abs(x-u)<space[0]+.28+margin&&Math.abs(z-v)<space[1]+.28+margin);
+}
+
 // Perspective view at the player's eye height. Movement is relative to gaze.
 function createTour(T,host,redraw,hit,activate){
  const camera=new T.PerspectiveCamera(67,1,.038,38);
@@ -122,17 +137,6 @@ function createTour(T,host,redraw,hit,activate){
   $('#tour').setAttribute('aria-pressed',enabled);$('#overObject').hidden=true;
   if(enabled)reset();
   redraw()
- }
- const fixed=[
-  [-.73,.73,-1.13,.46],[.28,1.14,-.58,.2],[-2.03,2.03,-3,-1.67],[1.66,4.48,1.05,2.51],
-  [2.72,4.43,-2.02,.68],[-4.02,-2.97,-2.76,-1.6],[1.7,2.76,-2.7,-1.57],
-  [-3.56,-1.56,1.85,3]
- ];
- const trolley=[-1.81,-.76,-1.02,.02],pump=[1,2.07,-1.17,-.15];
- function allowed(u,v){
-  if(Math.abs(u)>4.06||v>2.67||v< -2.51)return false;
-  function block([l,r,b,t]){return u>l&&u<r&&v>b&&v<t}
-  return !(fixed.some(block)||save.shop.tools&&block(trolley)||save.shop.air&&block(pump))
  }
  function step(t){
   frame=0;
@@ -213,27 +217,52 @@ function toggleCompare(){
 
 function drawTo(p,device){
  const last=current.points.at(-1);
+ if(current.wear){
+  // Keep the displaced coordinates in the stroke for identical undo/redo.
+  const slip=current.wear*Math.min(4,current.r*.09);
+  p=[Math.round(p[0]+slip*Math.sin(p[1]/31)),Math.round(p[1]+slip*Math.cos(p[0]/29))];
+ }
  if(last&&last[0]===p[0]&&last[1]===p[1])return;
  const pressure=device?.pointerType==='pen'&&device.pressure>0?Math.round(device.pressure*100):current.force?.at(-1);
  if(pressure!==undefined){current.force??=Array(current.points.length).fill(100);current.force.push(pressure)}
  current.points.push(p);segment(current,last||p,p,current.points.length-1);
+ if(painted&&usage(current)?.exhausted){finishStroke();return}
  if(last&&playing)brushNoise(Math.hypot(last[0]-p[0],last[1]-p[1]),current);
  if(!raf)raf=requestAnimationFrame(()=>{raf=0;flush()});
 }
 function moveSplit(x){setSplitAt(clamp((x-originX)/(S*unit)));layout();if(!sculpture)render()}
 function local(e){return [e.clientX,e.clientY-stage.getBoundingClientRect().top]}
+function usage(a){
+ if(save.mode||a.erase||a.blend)return;
+ const spec=supplies[a.id],level=levels(a.id);
+ if(!spec.tool&&!spec.stock)return;
+ const cost=strokeCost(spec.capacity);
+ const stock=spec.stock?Math.max(0,level.stock-cost.stock):level.stock;
+ const tool=spec.tool?Math.max(0,level.tool-cost.tool):level.tool;
+ return {stock,tool,exhausted:!stock||!tool};
+}
 function finishStroke(){
  if(!current)return;
  flush();const a=current;current=null;
- if(painted)commit(a,true);else toast(a.erase?'Bu bölgede seçili üründen yok.':products[a.id].tip);
+ if(painted){
+  const used=usage(a);
+  if(used)Object.assign(levels(a.id),{stock:used.stock,tool:used.tool});
+  commit(a,true);
+  if(used?.exhausted)toast(used.stock?'Araç eskidi · Yenile':'Tükendi · Ürünü doldur');
+ }else toast(a.erase?'Bu bölgede seçili üründen yok.':products[a.id].tip);
 }
 let tap=null;
 function startMark(x,y,device){
  sculpture?.neutral();
  const point=coords(x,y);if(!point)return;
  const {size,flow,color,mode}=config();
+ const level=levels(id);
+ const limited=!save.mode&&!erase&&!blend;
+ if(limited&&!level.stock)return toast('Tükendi · Sarf Malzeme & Yenileme bölümünden doldur.');
+ if(limited&&!level.tool)return toast('Araç eskidi · Kullanmadan önce yenile.');
  if(layers[id]?.opacity===0){commit({type:'opacity',id,value:1});toast('Katman görünür hale geldi.')}
  current={...tipParams(),freeDots:!lock&&!erase&&!blend&&[13,16,18].includes(id),id,blend,hex:config().hex,closed:eyesClosed,color,mode,r:size,flow:save.shop.tools||save.mode||lock?flow:flow*.7,sym,lock,erase,points:[]};
+ if(limited&&level.tool<25)current.wear=1-level.tool/32;
  beginStroke(current);drawTo(point,device)
 }
 function touchSpan(){

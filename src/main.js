@@ -26,6 +26,13 @@ import {
 let save;
 try{save={...defaults,...JSON.parse(localStorage.getItem(key))}}catch{save={...defaults}}
 save.shop??={};
+save.supplies??={};
+save.decor??={};
+save.pets??={};
+save.food??=0;
+export function levels(k){
+ return save.supplies[k]??={stock:100,tool:100};
+}
 save.inChair??=!!save.booking.length;
 save.tips??={};
 save.ledger??=[];

@@ -1,10 +1,10 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
  upgrades, hours, contracts, lightFilters, themes, costs, icons, icon,
- hardness, order, art, dialog, brief, stage, ring, opts, visitCache, clientThoughts, cashValues, drawerStock, changeReplies
+ hardness, order, art, dialog, brief, stage, ring, opts, visitCache, pets, collars, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies
 } from './data.js';
 import {
- tone, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
+ tone, petSound, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
  setRadioVolume, onRadioChange
 } from './audio.js';
 import { station } from './world.js';
@@ -19,7 +19,7 @@ import {
  snapshotPaintState, restorePaintState
 } from './paint.js';
 import {
- save, actions, redo, id, settings, job, config, goal, done, accessory,
+ save, levels, actions, redo, id, settings, job, config, goal, done, accessory,
  sym, lock, erase, blend, setErase, setBlend, persist, resetAllProgress, choose, wear, prepareWand,
  commission, earned, start, commit, photo, shopRoom, flatSalon,
  multiplier, shopRefresh, storePanel, enterRoom, runWalk
@@ -81,7 +81,9 @@ function options(){
  html+='<div class="choices">'+p.modes.map((label,m)=>'<button class="'+(m===s.mode?'active':'')+'">'+label+'</button>').join('')+'</div>';
  if(accessory())html+='<p>'+p.tip+'</p><button id="wear" class="primary">'+(id===19?(clip?'Tokayı çıkar':'Tokayı tak'):(jewel?'Küpeleri çıkar':'Küpeleri tak'))+'</button>';
  if(id>=20)html='<h3>'+p.label+'</h3><p>'+p.tip+'</p>';
+ if(!save.mode&&supplies[id].tool)html+='<button id="supplyStatus" title="Sarf Malzeme & Yenileme"></button>';
  opts.innerHTML=html;
+ if($('#supplyStatus'))$('#supplyStatus').onclick=()=>showroom('supplies');
  $$('.swatch').forEach((el,k)=>el.onclick=()=>{s.color=k;s.hex=null;setErase(false);setBlend(false);if(accessory())wear();else options();tone(520+20*k)});
  $$('#options .choices button').forEach((el,k)=>el.onclick=()=>{s.mode=k;if(accessory())wear();else options()});
  $$('#options .style').forEach((el,k)=>el.onclick=()=>{
@@ -109,7 +111,19 @@ function sliders(){
  }
 }
 
+function percent(value){
+ return value>0?Math.max(1,Math.floor(value)):0;
+}
+function supplyStatus(){
+ const status=$('#supplyStatus');
+ if(!status)return;
+ const {stock,tool}=levels(id);
+ const label=supplies[id].stock?(stock?'Stok %'+percent(stock):'Tükendi')+' · ':'';
+ status.textContent=label+(id>=23?'Araç':'Fırça')+' %'+percent(tool)+(tool<25?' · Yıprandı':'')+' ↗';
+ status.classList.toggle('low',stock<15||tool<25);
+}
 function toolsUI(){
+ supplyStatus();
  cancelSample();
  $('#tipPick').textContent=['Boyut ▾','Verev ▾','Sprey ▾'][tipParams().point];
  $('#tipPick').disabled=accessory();
@@ -270,7 +284,7 @@ function tillPanel(day=Math.floor(save.round/4)){
  const bill=e=>{
   const info=pastGuest(e),[index,title]=info.request,client=customerData(info);
   const service=e.type==='service';
-  const caption=service?client.name+' · '+title:e.type==='challenge'?'Gün sonu primi':e.type==='light'?'Salon ışığı':upgrades.find(a=>a[0]===e.type)?.[1]||'Ekipman';
+  const caption=service?client.name+' · '+title:e.type==='challenge'?'Gün sonu primi':e.type==='light'?'Salon ışığı':expenseNames[e.type]||upgrades.find(a=>a[0]===e.type)?.[1]||'Ekipman';
   const payTag=e.payment==='card'?' · Kart':e.payment==='cash'?' · Nakit':'';
   return '<div class="row bill"><span>'+caption+(service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+payTag+'</small>':'')+'</span><b class="'+(e.amount<0?'outgoing':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
  };
@@ -310,7 +324,8 @@ function dayScore(day=currentDay(),deal=planner().deal){
 }
 function prestigeIncome(index,rating=100,count=visitor(index).request[3].length){
  const s=save.shop||{};
- return (s.espresso&&rating>=80?8:0)+(s.cabinet&&count>=4&&rating>=72?15:0)+(s.camera&&rating>=95?20:0)
+ const decor=rating>=72?furniture.filter(item=>save.decor[item.key]).length:0;
+ return decor+(s.espresso&&rating>=80?8:0)+(s.cabinet&&count>=4&&rating>=72?15:0)+(s.camera&&rating>=95?20:0)
 }
 function payout(index,rating=100){
  const quality=clamp(rating/100);
@@ -917,6 +932,42 @@ const showroomArt=(()=>{
   const data='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 180"><defs><linearGradient id="g"><stop stop-color="#99522a"/><stop offset=".45" stop-color="#ffe2a2"/><stop offset=".7" stop-color="#db9550"/><stop offset="1" stop-color="#824726"/></linearGradient><linearGradient id="r" x2=".4" y2="1"><stop stop-color="#b44b66"/><stop offset="1" stop-color="#6f1e33"/></linearGradient></defs>'+shape+'</svg>';
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data)
  }
+ // Reuse the showroom renderer and render each product only on load.
+ const catalogImages=new Map();
+ function preview(canvas,item){
+  const ctx=canvas.getContext('2d');
+  const cacheKey=item.key+'/'+save.pets[item.key]?.collar;
+  if(catalogImages.has(cacheKey)){
+   ctx.drawImage(catalogImages.get(cacheKey),0,0);return;
+  }
+  const r=useRenderer(),T=window.THREE;
+  if(!r||!shopRoom){canvas.hidden=true;return}
+  const scene=new T.Scene(),holder=new T.Group();
+  scene.add(holder,new T.HemisphereLight(0xfff8ec,0xf4ceba,1.8));
+  const key=new T.DirectionalLight(0xffffff,2.2);key.position.set(3,5,4);scene.add(key);
+  function paint(){
+   holder.updateMatrixWorld(true);
+   const box=new T.Box3().setFromObject(holder,true),center=box.getCenter(new T.Vector3());
+   const size=box.getSize(new T.Vector3()),h=Math.max(size.y*.68,size.x*.51,size.z*.55);
+   const camera=new T.OrthographicCamera(-h*1.47,h*1.47,h,-h,.01,30);
+   camera.position.copy(center).add(new T.Vector3(4,item.key==='rugRound'?9:3,7));
+   camera.lookAt(center);r.render(scene,camera);
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(r.domElement,0,0,canvas.width,canvas.height);
+   let loaded=false;
+   holder.traverse(o=>{if(o.userData.loaded)loaded=true});
+   if(loaded||item.key==='food'){
+    const snapshot=canvas.cloneNode();
+    snapshot.getContext('2d').drawImage(canvas,0,0);
+    catalogImages.set(cacheKey,snapshot);
+    holder.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});
+   }
+  }
+  if(item.key==='food')shopRoom.foodBowl(holder);
+  else if(item.breed)shopRoom.petModel(holder,item,paint);
+  else shopRoom.decorModel(holder,item,paint);
+  paint();
+ }
  function thumb(key){
   if(!images.has(key)){
    let src;
@@ -948,11 +999,86 @@ const showroomArt=(()=>{
   element.querySelectorAll('[data-spin]').forEach(b=>b.onclick=()=>turn(+b.dataset.spin?angle+Number(b.dataset.spin)*Math.PI/6:0));
   return true
  }
- return {thumb,mount}
+ return {preview,thumb,mount}
 })();
 
+const expenseNames={adopt:'Sahiplenme',collar:'Tasma',food:'Mama',decor:'Dekorasyon',stock:'Ürün dolumu',tool:'Araç yenileme'};
+function petList(){
+ const food={name:'Mama',art:modelCard({key:'food'}),info:'Stok · '+save.food+' porsiyon',actions:[
+  {type:'food',label:'3 porsiyon',cost:6,buy:()=>save.food+=3}
+ ]};
+ const rows=pets.map(p=>{
+  const owned=save.pets[p.key];
+  const actions=owned?collars.map(({name,color},i)=>{
+   const has=owned.colors.includes(i);
+   return {type:'collar',label:name+(owned.collar===i?' · Takılı':has?' · Tak':''),color,cost:has?0:8,disabled:owned.collar===i,
+    buy:()=>{
+     if(!has)owned.colors.push(i);
+     owned.collar=i;shopRoom?.syncPets();
+    }};
+  }):[{type:'adopt',label:'Sahiplen',cost:p.cost,buy:()=>{
+   save.pets[p.key]={collar:null,colors:[]};shopRoom?.syncPets();
+  }}];
+  return {name:p.name,info:p.breed+(owned?' · Tasma':p.cat?' · Kedi':' · Köpek'),art:modelCard(p),actions};
+ });
+ rows.splice(3,0,food);
+ return rows;
+}
+export function petPanel(p,react){
+ const feed=save.food>0;
+ modal('<h2>'+p.name+' <i>· '+p.breed+'</i></h2><p>Başını sana doğru uzatıyor.</p>'+
+  '<div class="actions"><button id="petLove" class="primary">♥ Sev</button>'+
+  '<button id="petFeed" class="secondary">'+(feed?'Mama ver ('+save.food+')':'Mama satın al')+'</button></div>');
+ function respond(eat){
+  if(eat){
+   if(!save.food)return showroom('pets');
+   save.food--;persist();
+  }
+  dialog.close();petSound(p.cat);react(eat);
+ }
+ $('#petLove').onclick=()=>respond(false);
+ $('#petFeed').onclick=()=>respond(true);
+}
+function decorList(){
+ return furniture.map(item=>{
+  const {name,location,key,cost}=item,owned=save.decor[key];
+  return {name,art:modelCard(item),info:location+' · %72 memnuniyette +1 ₺',
+   actions:[{type:'decor',cost:owned?0:cost,label:owned?'Salonda':'Satın al',disabled:owned,
+    buy:()=>{save.decor[key]=true;shopRoom?.build()}}]};
+ });
+}
+function modelCard(item){
+ return '<div class="sr-stage"><canvas width="336" height="229" data-model="'+item.key+'"></canvas></div>';
+}
+function supplyList(){
+ const rows=[];
+ supplies.forEach((spec,k)=>{
+  if(!spec.tool)return;
+  const level=levels(k);
+  const actions=[];
+  for(const type of ['stock','tool']){
+   if(!spec[type])continue;
+   const fill=type==='stock',amount=level[type];
+   actions.push({
+    label:(fill?'Doldur':'Yenile')+' · %'+percent(amount),
+    cost:fill?spec.refill:spec.replace,type,disabled:amount>=100,
+    buy:()=>{level[type]=100;supplyStatus()}
+   });
+  }
+  rows.push({name:products[k].label,info:!level.stock?'Tükendi':!level.tool?'Yenileme gerekiyor':level.tool<25?'Yıprandı · Hassasiyet düşük':spec.stock?'Ürün ve fırça':'Kaş aracı',actions,priority:Math.min(level.tool,level.stock)});
+ });
+ return rows.sort((a,b)=>a.priority-b.priority);
+}
+function shopCards(rows){
+ return rows.map(({name,info,actions,art=''},i)=>
+  '<section class="sr-card">'+art+'<div class="sr-text"><h3>'+name+'</h3><p>'+info+'</p></div>'+
+  actions.map(({label,cost,disabled,color},j)=>'<div class="sr-buy"><button data-offer="'+i+'-'+j+'" '+(disabled||cost>save.coins?'disabled':'')+'>'+(color?'<span class="collarDot" style="background:#'+color.toString(16)+'"></span>':'')+label+(cost?' · '+cost+' ₺':'')+'</button></div>').join('')+'</section>'
+ ).join('');
+}
 function showroom(tab='tools',detail='',notice=''){
  const room=tab==='room';
+ const catalog={supplies:supplyList,decor:decorList,pets:petList};
+ const rows=catalog[tab]?.();
  const list=upgrades.filter(([k,,,,category])=>(category||(['chair','mirror','floor','walls'].includes(k)?'room':'tools'))===tab);
  const item=list.find(([k])=>k===detail);
  const offset=notice&&dialog.open?dialog.scrollTop:0;
@@ -961,7 +1087,7 @@ function showroom(tab='tools',detail='',notice=''){
  const photo=([key,name])=>'<img alt="'+name+'" draggable="false" src="'+showroomArt.thumb(key)+'">';
  const inventory=list.reduce((sum,[k])=>sum+(save.shop[k]?1:0),0);
  const heading='<div class="sr-head"><h2>Salonu geliştir</h2><div class="sr-wallet">'+icon('coin')+'<span>Kasada <strong>'+money(save.coins)+'</strong></span></div></div>';
- const tabs='<div class="sr-controls"><div id="shopTabs" role="group" aria-label="Ürün türü"><button data-tab="tools">'+icon('brush')+'Ekipman</button><button data-tab="room">'+icon('spark')+'Tadilat</button><button data-tab="advanced">'+icon('coin')+'Prestij</button></div><span class="sr-count">'+inventory+' / '+list.length+' alındı</span></div>';
+ const tabs='<div class="sr-controls"><div id="shopTabs" role="group" aria-label="Ürün türü"><button data-tab="tools">'+icon('brush')+'Ekipman</button><button data-tab="room">'+icon('spark')+'Tadilat</button><button data-tab="advanced">'+icon('coin')+'Prestij</button><button data-tab="decor">Dekorasyon</button><button data-tab="supplies">Sarf Malzeme &amp; Yenileme</button><button data-tab="pets">Evcil Hayvanlar</button></div><span class="sr-count" '+(rows?'hidden':'')+'>'+inventory+' / '+list.length+' alındı</span></div>';
  function purchase([key,name,cost]){
   const owned=save.shop[key],missing=cost-save.coins;
   const label=owned?'Alındı':money(cost)+(missing>0?'':' · Satın al');
@@ -982,10 +1108,19 @@ function showroom(tab='tools',detail='',notice=''){
    '<div class="sr-spec"><h3>'+name+'</h3><strong>'+effect+'</strong><p>'+desc+'</p>'+
    '<dl><div><dt>Başlangıçta</dt><dd>'+before+'</dd></div><div><dt>'+balance+'</dt><dd>'+after+'</dd></div></dl>'+purchase(entry)+'</div></section>'
  }
- const status=notice||(!item?'Karşılaştırmak için ürün görseline dokun.':'');
- modal('<section id="showroom" aria-label="Salon mağazası">'+heading+(item?inspect(item):tabs+'<div class="sr-catalog">'+list.map(card).join('')+'</div>')+
+ const status=notice||(rows?'':!item?'Karşılaştırmak için ürün görseline dokun.':'');
+ modal('<section id="showroom" aria-label="Salon mağazası">'+heading+(item?inspect(item):tabs+'<div class="sr-catalog">'+(rows?shopCards(rows):list.map(card).join(''))+'</div>')+
   '<div class="sr-note" role="status">'+(notice?icon('check'):'')+status+'</div></section>');
  const panel=$('#showroom');
+ if(tab==='supplies'&&$('#shop').hidden)panel.querySelector('.sr-controls')?.setAttribute('hidden','');
+ panel.querySelectorAll('[data-model]').forEach(canvas=>showroomArt.preview(canvas,(tab==='pets'?pets:furniture).find(item=>item.key===canvas.dataset.model)||{key:'food'}));
+ panel.querySelectorAll('[data-offer]').forEach(el=>el.onclick=()=>{
+  const [i,j]=el.dataset.offer.split('-'),row=rows[i],action=row.actions[j];
+  if(!el.isConnected||action.disabled||save.coins<action.cost)return;
+  if(action.cost)bookEntry(action.type,-action.cost);
+  action.buy();persist();wallet();shopRefresh();shopRoom?.refreshDrawer();tone(650);
+  showroom(tab,'',row.name+' · '+action.label.split(' · ')[0]+' ✓');
+ });
  if(item){
   if(showroomArt.mount(panel,detail)){
    panel.querySelector('.sr-arrows').hidden=false;

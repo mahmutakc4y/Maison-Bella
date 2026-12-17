@@ -858,3 +858,15 @@ body[data-chair="moving"] #thoughtBubble{opacity:0}
 .refZoom{position:absolute;bottom:8px;left:8px;display:flex;gap:3px}
 .refZoom button,#expandWish{background:#311923dd;color:white;border-radius:50%;width:30px;height:30px;padding:4px}
 @media(max-width:900px){#brief:not(.open) .refZoom{display:none}#brief.open #photoWish{width:min(100%,30dvh)}}
+
+#supplyStatus{display:block;width:100%;color:var(--gold);font-size:12px;margin-top:8px;background:#ffffff0c;border-radius:10px;padding:6px}
+#supplyStatus.low{color:#ffd6c1;background:#ba413c66}
+#showroom .sr-controls[hidden]{display:none}
+#showroom #shopTabs{flex-wrap:wrap;border-radius:19px;justify-content:center}
+#showroom #shopTabs button{min-width:0;flex:0 1 auto;padding-inline:10px}
+#showroom .sr-buy+.sr-buy{margin-top:5px}
+
+#showroom canvas[data-model]{width:100%;position:relative;display:block}
+
+#showroom .collarDot{display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #fff8;margin-right:6px}
+#showroom .sr-buy button[data-offer]{white-space:normal;height:auto;min-height:36px}

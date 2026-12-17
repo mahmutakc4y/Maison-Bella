@@ -1,5 +1,5 @@
 import {
- $, S, clamp, faces, irises, landmarks, products, art, pictures, faceShells,
+ $, S, clamp, faces, irises, landmarks, products, art, pictures, faceShells, cashValues, drawerStock,
  baseIndex, icon, order, dialog, brief, stage
 } from './data.js';
 import { tone, footfall, doorChime, getRadioState, onRadioChange } from './audio.js';
@@ -1134,7 +1134,7 @@ function createCustomer(T,scene,modelIndex,helpers){
   head.rotation.y=clamp(Math.atan2(dx,Math.max(.4,dz))*.62,-.58,.58);
   head.rotation.x=.022-clamp((point.y-1.44)/Math.hypot(dx,dz),-.09,.12)
  }
- return {root:customer,spine,head,cape,move,setLook,hairstyle,glance}
+ return {root:customer,limbs,spine,head,cape,move,setLook,hairstyle,glance}
 }
 
 // A folded satin cape hangs from the collarbones and rests over both shoulders.
@@ -1444,9 +1444,9 @@ function makeRoom(host){
  const box=(p,x,y,z,w,h,d,c)=>mesh(p,new T.BoxGeometry(w,h,d),c,x,y,z);
  const rod=(p,x,y,z,r,h,c,b=r)=>mesh(p,new T.CylinderGeometry(r,b,h,24),c,x,y,z);
  function oval(p,x,y,z,w,h,d,c){const a=mesh(p,new T.SphereGeometry(1,22,16),c,x,y,z);a.scale.set(w,h,d);return a}
- function label(p,str,x,y,z,w,h,bg,fg,font='Georgia'){
-  const c=document.createElement('canvas');c.width=1024;c.height=Math.round(h/w*1024);
-  const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.min(c.height*.7,1550/str.length)+'px '+font;g.fillText(str,512,c.height*.52);
+ function label(p,str,x,y,z,w,h,bg,fg,font='Georgia',width=1024){
+  const c=document.createElement('canvas');c.width=width;c.height=Math.round(h/w*width);
+  const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.min(c.height*.7,1.51*c.width/str.length)+'px '+font;g.fillText(str,c.width/2,c.height*.52);
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
   const m=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),x,y,z);m.castShadow=false;return m
  }
@@ -1461,14 +1461,100 @@ function makeRoom(host){
   tour.resize();camera.zoom=1;Object.assign(camera,{left:-y*a,right:y*a,top:y,bottom:-y});
   camera.position.set(15*Math.sin(angle),1.4+15*Math.tan(tilt),15*Math.cos(angle));camera.lookAt(0,1.4,0);camera.updateProjectionMatrix();draw()
  }
+ let counter,contents,terminal,transaction,fromDesk=false;
+ const tillCamera=new T.PerspectiveCamera(38,1,.02,20);
+ const inks={200:'#844780',100:'#316d9e',50:'#b85e26',20:'#287254',10:'#b63a50',5:'#775788',1:'#916820',Kart:'#163966'};
+ function flatLabel(parent,text,x,y,z,w,h,bg){
+  const sign=label(parent,text,x,y,z,w,h,bg,'#fff8e0','Arial',256);
+  sign.rotation.x=-Math.PI/2;
+  return sign;
+ }
+ function currency(parent,d,x,y,z,count=1){
+  const pile=group(parent,x,y,z),coin=d===1;
+  const depth=coin?.009:.004,n=Math.min(10,count);
+  for(let i=0;i<n;i++){
+   if(coin)rod(pile,0,(i+.5)*depth,0,.064,depth,metal);
+   else box(pile,0,(i+.5)*depth,0,.217,depth,.126,i%2?white:inks[d]);
+  }
+  if(!coin){
+   for(const side of [-1,1])box(pile,side*.096,n*depth+.002,0,.005,.001,.112,metal);
+  }
+  const title=d==='Kart'?'KART':d+' ₺';
+  flatLabel(pile,title,0,n*depth+.001,0,coin?.094:.21,coin?.071:.121,inks[d]);
+  return pile;
+ }
+ function buildCounter(){
+  box(counter,-.36,.026,.146,1.125,.052,.65,dark);
+  box(counter,-.36,.13,-.185,1.125,.26,.035,dark).rotation.x=-.18;
+  label(counter,'MAISON BELLA',-.36,.16,-.156,.71,.13,'#35202a','#eac88a');
+  for(let i=0;i<=4;i++)box(counter,-.91+i*.275,.072,.146,.013,.072,.65,metal);
+  for(const z of [-.161,.15,.46])box(counter,-.36,.07,z,1.11,.05,.013,metal);
+  updatePayment(drawerStock(save.coins),[]);
+ }
+ function updatePayment(stock,tray){
+  dispose(contents);contents=group(counter);
+  cashValues.forEach((d,i)=>{
+   const x=-.773+i%4*.275,z=i<4?-.008:.305;
+   const cell=group(contents,x,.053,z);
+   cell.userData.cash=d;
+   box(cell,0,.002,0,.258,.004,.28,0x241b23);
+   if(stock[d])currency(cell,d,0,.006,-.043,stock[d]);
+   flatLabel(cell,d+' ₺ ×'+stock[d],0,.014,.087,.224,.073,stock[d]?inks[d]:'#403c42');
+  });
+  terminal=group(contents,.423,0,.208);
+  terminal.userData.cash='pos';
+  box(terminal,0,.066,0,.313,.13,.48,0x252333);
+  flatLabel(terminal,transaction?transaction.money+' ₺':'POS',0,.134,-.117,.27,.144,'#106554');
+  for(let i=0;i<12;i++)box(terminal,(i%3-1)*.082,.138,.004+Math.floor(i/3)*.061,.067,.018,.049,i===11?0x41ba7d:i===9?0xd1434e:white);
+  const piles=[...new Set(tray)];
+  piles.forEach((d,i)=>currency(contents,d,.738+i%2*.237,.004,.016+Math.floor(i/2)*.154,tray.filter(v=>v===d).length));
+  if(transaction)draw();
+ }
+ function focusPayment(){
+  if(!transaction||animating||transaction.focused)return;
+  transaction.focused=true;transaction.ready();
+ }
+ function beginPayment(bills,money,select,arrived,ready){
+  transaction={money,select,ready,focused:false};
+  resize();animating=true;closingIn=false;
+  const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?160:3000;
+  function approach(now){
+   const t=clamp((now-start)/duration),step=clamp((t-.26)/.74);
+   if(t<.26)actor.move(1-t*.32/.26,false);
+   else{
+    actor.move(.68-step*.59,false);
+    person.position.x=step*3.13;
+    person.position.z=.379+.615*step;
+    person.rotation.y=1.36*Math.min(1,step*8,(1-step)*6);
+   }
+   if(t<1){draw();requestAnimationFrame(approach);return}
+   const {arm,elbow,hand}=actor.limbs.find(l=>l.s===-1);
+   arm.rotation.set(-1.43,0,0);elbow.rotation.set(-.82,0,0);
+   hand.rotation.set(2.25,0,0);
+   const offer=transaction.offer=group(hand,0,-.025,.073);
+   bills.forEach((d,i)=>currency(offer,d,(i-(bills.length-1)/2)*.186,i*.009,i*.018));
+   animating=false;draw();arrived();
+  }
+  requestAnimationFrame(approach);
+ }
+ function endPayment(){
+  dispose(transaction.offer);transaction=null;fromDesk=true;
+ }
  const tour=createTour(T,host,draw,targetAt,activate);
  const reflect=salonMirror(T,renderer,scene);
  function draw(){
   if(!room?.userData.inner||canvas.parentNode!==host)return;
   renderer.shadowMap.autoUpdate=true;
+  if(transaction?.focused){
+   tillCamera.aspect=host.clientWidth/host.clientHeight;
+   const r=Math.max(1.88,3.4/tillCamera.aspect);
+   tillCamera.position.set(3.05,1.22+r*.88,1.82+r*.475);
+   tillCamera.lookAt(3.05,1.22,1.82);tillCamera.updateProjectionMatrix();
+   renderer.render(scene,tillCamera);return;
+  }
   const view=animating&&closingIn?approachCamera:tour.enabled?tour.camera:camera;
   room.userData.inner.visible=tour.enabled;
-  if(!animating&&person?.visible&&save.inChair)actor.glance(view.position);
+  if(!transaction&&!animating&&person?.visible&&save.inChair)actor.glance(view.position);
   reflect(view,room.userData.mirror,tour.enabled&&save.shop.mirror);
   renderer.render(scene,view);
   if(tour.enabled){
@@ -1575,13 +1661,10 @@ function makeRoom(host){
   box(desk,0,.53,0,2.13,1.06,.89,refit?0xa45b57:0x77503c);
   box(desk,0,1.09,0,2.22,.11,.99,refit?white:dark);
   label(desk,save.sign||'BELLA',0,.63,.455,1.5,.4,'#513236','#ffe4be');
-  box(desk,-.49,1.21,0,.5,.12,.37,dark);box(desk,-.49,1.405,0,.49,.32,.06,0x303338).rotation.x=.28;
-  rod(desk,.54,1.2,.06,.106,.12,metal);oval(desk,.54,1.302,.06,.14,.09,.14,metal);
-  label(desk,'KASA',-.49,1.405,.037,.365,.147,'#333646','#eac88a').rotation.x=.28;
-  for(let k=0;k<4;k++)box(desk,-.631+k*.095,1.279,.119,.068,.034,.08,k===3?metal:0x725952);
-  for(let k=0;k<3;k++)box(desk,.04,1.15+.021*k,.161,.361,.022,.251,k%2?white:0xac6151).rotation.y=.08-k*.12;
+  counter=group(desk,0,1.145,0);
+  buildCounter();
   // Clickable 3D retro radio on the reception counter.
-  const radio=group(desk,.20,1.145,-.24);radio.rotation.y=-.24;radio.userData.use='radio';
+  const radio=group(desk,.83,1.145,-.26);radio.rotation.y=-.24;radio.userData.use='radio';
   const radioWood=0x6f3829,radioChrome=0xc6cdd2;
   for(const sx of [-.16,.16])for(const sz of [-.07,.07])rod(radio,sx,.012,sz,.022,.024,dark);
   box(radio,0,.145,0,.42,.24,.20,radioWood);
@@ -1721,10 +1804,16 @@ function makeRoom(host){
   return actor.head
  }
  const approachCamera=new T.PerspectiveCamera(34,1,.016,100);let closingIn=false;
- function pose(t,entering=true){
+ function pose(t,entering=true,departing=false){
   const ease=x=>x*x*(3-2*x);
   door.rotation.y=-Math.PI/2+1.56*(ease(clamp(t/.11))-ease(clamp((t-.27)/.17)));
   actor.move(t,entering);
+  if(departing&&t>.09){
+   const remaining=(t-.09)/.59;
+   person.position.x+=3.13*remaining;
+   person.position.z+=.615*remaining;
+   person.rotation.y=-1.54;
+  }
   if(animating){
    const approach=ease(clamp((t-.02)/.33)),close=ease(clamp((t-.59)/.41));
    const follow=approach*(1-close);
@@ -1755,6 +1844,7 @@ function makeRoom(host){
   draw()
  }
  function walk(index,incoming,done){
+  const departing=fromDesk&&!incoming;fromDesk=false;
   const seq=++token;if(index!==guest)createGuest(index);
   if(incoming)actor.hairstyle(visitor().features.hair||0);
   const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?300:5590;
@@ -1763,14 +1853,14 @@ function makeRoom(host){
   const frame=now=>{
    if(token!==seq)return;
    const f=clamp((now-start)/duration);
-   const t=incoming?f:1-f;
+   const t=incoming?f:departing?.68*(1-f):1-f;
    if(duration>500){
     if(!rang&&(incoming?t>.04:t<.22)){rang=true;doorChime()}
     if(t>.09&&t<.68){
      const n=Math.floor(10*(t-.09)/.59);if(n!==step){step=n;footfall(n)}
     }
    }
-   pose(t,incoming);
+   pose(t,incoming,departing);
    if(f<1)requestAnimationFrame(frame);else{animating=false;done()}
   };requestAnimationFrame(frame)
  }
@@ -1778,6 +1868,15 @@ function makeRoom(host){
  function targetAt(e){
   if(animating)return;
   ndc.set(e.clientX/host.clientWidth*2-1,1-e.clientY/host.clientHeight*2);
+  if(transaction?.focused){
+   pick.setFromCamera(ndc,tillCamera);
+   let node=pick.intersectObject(contents,true)[0]?.object;
+   while(node){
+    if(node.userData.cash)return node.userData.cash;
+    node=node.parent;
+   }
+   return;
+  }
   pick.setFromCamera(ndc,tour.enabled?tour.camera:camera);
   const hits=pick.intersectObject(room);if(station?.rack)pick.intersectObject(station.rack,true,hits);
   if(person?.visible)pick.intersectObject(person,true,hits);
@@ -1787,6 +1886,7 @@ function makeRoom(host){
   while(object){if(object.userData.use)return object.userData.use;object=object.parent}
  }
  function interactionName(key){
+  if(transaction)return key==='pos'?'POS':typeof key==='number'?key+' ₺':'Kasaya yaklaş';
   return ({work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',room:'Tadilat',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
  }
  function hover(e){
@@ -1803,6 +1903,7 @@ function makeRoom(host){
   drag=[e.clientX,e.clientY,...(tour.enabled?tour.orientation:[angle,tilt]),false];host.style.cursor='grabbing'
  };
  host.onpointermove=e=>{
+  if(transaction?.focused){host.style.cursor=targetAt(e)?"pointer":"default";return}
   if(!drag){if(e.pointerType==='mouse')hover(e);return}
   if(Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5&&!drag[4])return;
   drag[4]=true;
@@ -1814,6 +1915,11 @@ function makeRoom(host){
   activate(targetAt(e))
  };
  function activate(key){
+  if(transaction){
+   if(transaction.focused)transaction.select(key);
+   else if(key==='till'||key==='work')focusPayment();
+   return;
+  }
   if(key==='work'||key==='station')$('#work').click();
   else if(key==='till')tillPanel();
   else if(key==='radio')radioPanel();
@@ -1852,7 +1958,7 @@ function makeRoom(host){
   }
  });
  build();
- return {scene,renderer,seat,build,walk,resize,get body(){return actor},get room(){return room},makeover(){},show(index,seated){lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
+ return {scene,renderer,seat,build,walk,resize,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){updatePayment(drawerStock(save.coins),[]);lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
 }
 
 

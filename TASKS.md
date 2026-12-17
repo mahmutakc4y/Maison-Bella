@@ -35,3 +35,11 @@ Tek parça `index.html` dosyasını bozmadan modüler yapıya bölmek için sır
 - [x] **22. 3B kafa modelleri** — Kadın ve erkek GLB modelleri, ikinci UV kanalına raycast ile boyama ve yükleme hatasında eski yüz (`dae0d15`).
 
 Her fazda JavaScript sözdizimi ve Edge/WebGL çalışma kontrolleri geçti. Önden dudak, 55° yandan yanak, kayıtlı işlemleri yeniden oynatma, geri alma/yineleme ve GLB yükleme hatası sınandı. Kadın GLB dosyasında morph target bulunmadığı için göz kırpma ve gülümseme mevcut prosedürel mimiklerle çalışıyor.
+
+## Paket 4 — 3B yüz, referans ve tezgâhta ödeme
+
+- [x] **23. Yan profil, 3B referans ve interaktif kasa/POS** — Kadın ve erkek kafa modellerinde portre ve makyajı ten rengine yumuşak geçişle karıştırma, aynı modelde hedef makyajı döndürme ve büyütme, müşterinin kasaya yürümesi, kart ve nakit tahsilatı, para üstü ve memnuniyete göre helallik diyaloğu.
+
+Kasa bölmeleri mevcut `save.coins` bakiyesinden hesaplanır. Eksik para üstü kabul edilirse deftere alınan nakit ile iade edilen tutarın farkı yazılır.
+
+Tüm modüllerde sözdizimi kontrolü ve Edge/WebGL testleri geçti. Masaüstünde 77 ₺ kart ve 150 ₺ nakitten 73 ₺ para üstü, 390 × 844 görünümde erkek GLB referansı ve boş kasa diyaloğu sınandı.

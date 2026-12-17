@@ -137,6 +137,17 @@ export function makeupUV(x,y,male){
  const center=mix(eyes,face.lip[0],clamp(vertical/mouth));
  return [clamp((center+x*scale)/S),1-clamp(v/S)];
 }
+// Feather the portrait inside its silhouette before projecting it onto the head.
+export function portraitMask(){
+ const matte=surface();
+ path(matte,face.face,36);
+ const pixels=matte.getImageData(0,0,S,S).data;
+ matte.canvas.width=0;
+ return (u,v)=>{
+  const x=Math.min(S-1,Math.floor(u*S)),y=Math.min(S-1,Math.floor((1-v)*S));
+  return clamp((pixels[4*(y*S+x)+3]-126)/129);
+ };
+}
 function surface(){
  const c=document.createElement('canvas');c.width=c.height=S;return c.getContext('2d',{willReadFrequently:true});
 }

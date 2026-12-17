@@ -12,7 +12,7 @@ import {
 } from './player.js';
 import {
  face, style, jewel, clip, jewels, layers, masks, native, frame, raw,
- eyesClosed, preview, splitAt, asHex, sampling, sprayDot, makeupUV, surface, path
+ eyesClosed, preview, splitAt, asHex, sampling, sprayDot, portraitMask, makeupUV, surface, path
 } from './paint.js';
 import { active, toast, toolsUI, tipParams, visitor } from './ui.js';
 import {
@@ -133,10 +133,7 @@ function loadHeads(T){
 function fittedHead(T,source,gender){
  const male=gender==='male',g=source.clone(),src=g.attributes.position;
  const pos=new T.BufferAttribute(new Float32Array(src.count*3),3);
- const matte=surface();
- path(matte,face.face,23);
- const alpha=matte.getImageData(0,0,S,S).data;
- matte.canvas.width=0;
+ const coverage=portraitMask();
  const uv=[],colors=[],tri=[],scale=male?.052:.99;
  for(let i=0;i<src.count;i++){
   const x=(src.getX(i)+(male?.073:.003))*scale;
@@ -150,8 +147,7 @@ function fittedHead(T,source,gender){
   pos.setXYZ(i,x*fit,y,(z+.009)*fit-.009);
   const [u,v]=makeupUV(x,y,male);
   uv.push(u,v);
-  const coverage=alpha[4*(Math.floor((1-v)*S)*S+Math.floor(u*S))+3]||0;
-  const shade=.45+.55*clamp((coverage-105)/150)*clamp((z-.019)/.06)*clamp((y+.126)/.031)*clamp((.096-y)/.031);
+  const shade=coverage(u,v);
   colors.push(shade,shade,shade);
  }
  // Remove the bust below the collar. The salon provides the neck and outfit.
@@ -190,7 +186,7 @@ function studioPerson(T,scene,person,material){
  }
  const model=mesh(head,geometry,material);
  const skinMat=new T.MeshStandardMaterial({color:skin,roughness:.82});
- const neckMat=new T.MeshStandardMaterial({color:skin.clone().multiplyScalar(.93),roughness:.88,vertexColors:true});
+ const neckMat=new T.MeshStandardMaterial({color:skin,roughness:.88,vertexColors:true});
  const earGold=new T.MeshStandardMaterial({color:0xd4a764,metalness:.35,roughness:.24});
  const jewels=group(head),clips=group(head);
  if(!geometry.userData.head)for(const s of [-1,1]){
@@ -489,11 +485,16 @@ function makeSculpture(){
     vec3 light=normalize(vec3(.48,.54,1.));
     vec3 normalEye=normalize(n1),nw=normalize(worldNormal);
     float angle=dot(light,nw),fill=dot(normalize(vec3(-.65,.2,1.)),nw);
-    color=mix(complexion,color,smoothstep(.48,mix(.77,.98,scan),ao));
+    // Evaluate in head space so rotating the camera never moves the blend.
+    float radius=length((shape.xy+vec2(0.,.014))/vec2(.084,.112));
+    float mask=(1.-smoothstep(.71,1.,radius))*smoothstep(.021,.066,shape.z)
+               *smoothstep(-.109,-.078,shape.y)*smoothstep(0.,1.,ao);
+    float coverage=mix(smoothstep(.48,.77,ao),mask,scan);
+    color=mix(complexion,color,coverage);
     float scatter=clamp(.82+.17*angle+.067*fill,.72,1.09);
     float occlude=1.-.13*smoothstep(.068,.092,shape.y)-.10*smoothstep(.066,.089,abs(shape.x));
     float sheen=pow(max(0.,dot(normalEye,normalize(vec3(.24,.32,1.)))),28.);
-    color*=tone*scatter*mix(.46*ao+.54,.87+.13*ao,scan)*occlude;
+    color*=tone*scatter*mix(.46*ao+.54,1.,scan)*occlude;
     color+=vec3(.044,.037,.033)*sheen+vec3(.032,.014,.006)*pow(1.-abs(normalEye.z),3.);
     vec4 layer=texture2D(coating,vec2(st.x,1.-st.y));
     if(bare<.5&&layer.r>.004){
@@ -505,9 +506,9 @@ function makeSculpture(){
      float gleam=(hot-cold*.52)*tilt*(.17+grain*.14)*layer.r;
      float twinkle=pow(max(0.,cos(grain*219.+dot(n,vec3(38.,-29.,15.)))),22.);
      gleam+=tilt*layer.${renderer.capabilities.isWebGL2?"g":"a"}*twinkle*step(.83,grain)*.54;
-     color+=vec3(1.,.95,.86)*gleam;
+     color+=vec3(1.,.95,.86)*gleam*coverage;
     }
-    if(guiding>.5){vec4 h=texture2D(target,st);color=mix(color,h.rgb,h.a);}
+    if(guiding>.5){vec4 h=texture2D(target,st);color=mix(color,h.rgb,h.a*coverage);}
     gl_FragColor=vec4(color,1.);
    }`
  });
@@ -575,14 +576,34 @@ function makeSculpture(){
   uniforms.guiding.value=active&&id!==10?1:0;
   display()
  }
- function capture(res=S,bare=false){
+ const reference=document.createElement('canvas'),targetSkin=texture(reference);
+ const targetPolish=new T.DataTexture(polish.image.data.slice(),S,S,polish.format);
+ targetPolish.magFilter=targetPolish.minFilter=T.LinearFilter;
+ function saveReference(){
+  reference.width=reference.height=S;
+  reference.getContext('2d').drawImage(art,0,0);
+  targetSkin.needsUpdate=true;
+  targetPolish.image.data.set(polish.image.data);
+  targetPolish.needsUpdate=true;
+ }
+ function renderReference(out,yaw,zoom){
+  const view=camera.clone();
+  actor.root.getWorldPosition(focus);
+  view.position.set(0,0,distance).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(focus);
+  view.lookAt(focus);view.zoom=zoom;view.updateProjectionMatrix();
+  const skin=uniforms.skin.value,coat=uniforms.coating.value;
+  uniforms.skin.value=targetSkin;uniforms.coating.value=targetPolish;
+  try{capture(out.width,false,view,out)}
+  finally{uniforms.skin.value=skin;uniforms.coating.value=coat;display()}
+ }
+ function capture(res=S,bare=false,view=camera,out=document.createElement('canvas')){
   if(!actor)return art;
-  const out=document.createElement('canvas');out.width=out.height=res;
+  out.width=out.height=res;
   const before=toolPivot.visible;toolPivot.visible=false;neutral();
   const hint=uniforms.guiding.value;uniforms.guiding.value=0;
   rendering=true;
-  try{if(bare)clean(true);size(res,res);renderer.render(scene,camera);out.getContext('2d').drawImage(canvas,0,0)}
-  finally{if(bare)clean(false);rendering=false;toolPivot.visible=before;uniforms.guiding.value=hint;display()}
+  try{if(bare)clean(true);size(res,res);renderer.render(scene,view);out.getContext('2d').drawImage(canvas,0,0)}
+  finally{if(bare)clean(false);rendering=false;toolPivot.visible=before;uniforms.guiding.value=hint;if(view===camera)display()}
   return out
  }
  let lastTick=0,activeFace=false;
@@ -662,7 +683,7 @@ function makeSculpture(){
   tool.scale.set(width,1-load*(flex?.08:.025),width);
   display()
  }
- return {paint,hit,rayHit,hairPoint,project,canvas,select,wand,capture,display,neutral,
+ return {paint,hit,rayHit,hairPoint,project,canvas,select,wand,capture,saveReference,renderReference,display,neutral,
   get model(){return model},get rig(){return actor?.rig},get screen(){return screen},
   react(){actor?.rig.react()},seat(){
    shopRoom.seat(faces.indexOf(face),faceProfile());orient();viewKey='';

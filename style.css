@@ -472,7 +472,7 @@ body[data-ready] #loading{display:none}
 #sculpt{inset:0;width:100%;height:100%;mask-image:none}
 #photoWish{padding:0;display:block;position:relative;border-radius:14px;overflow:hidden;background:#382328;border:1px solid #f5dfc487;width:100%;margin:15px auto}
 #photoWish img{display:block;width:100%;aspect-ratio:1;object-fit:cover;transform:scale(1.1)}
-#photoWish b{position:absolute;bottom:8px;right:8px;background:#2b1722cc;border:1px solid var(--line);padding:6px;border-radius:50%}
+#expandWish{position:absolute;bottom:8px;right:8px;background:#2b1722cc;border:1px solid var(--line);padding:6px;border-radius:50%}
 #photoWish svg{width:16px;height:16px}
 #brief:has(#photoWish){background:linear-gradient(150deg,#fff7ee,#f7e5d8);border:1px solid #fffbf3;color:#311923;box-shadow:0 16px 52px #270f1c4f}
 #brief:has(#photoWish) .tag{color:#854058;letter-spacing:1.4px}
@@ -494,7 +494,7 @@ body[data-ready] #loading{display:none}
 #brief .compact #count{color:#7c4651}
 #randomGuest,#returnLook{width:100%;margin-top:12px}
 @media(max-height:720px) and (min-width:901px){#photoWish{width:85%;margin:10px auto}#brief:has(#photoWish){padding:14px}}
-@media(max-width:900px){#brief:not(.open):has(#photoWish){padding:5px;max-width:80px;border-radius:14px}#brief:not(.open):has(#photoWish)>:not(#photoWish){display:none}#brief:not(.open) #photoWish{display:block;margin:0;width:66px;border-radius:10px}#brief:not(.open) #photoWish b{display:none}#brief.open:has(#photoWish){z-index:6;max-height:calc(100% - 260px)}}
+@media(max-width:900px){#brief:not(.open):has(#photoWish){padding:5px;max-width:80px;border-radius:14px}#brief:not(.open):has(#photoWish)>:not(#photoWish){display:none}#brief:not(.open) #photoWish{display:block;margin:0;width:66px;border-radius:10px}#brief:not(.open) #expandWish{display:none}#brief.open:has(#photoWish){z-index:6;max-height:calc(100% - 260px)}}
 
 
 /* Photo swatches, compact studio controls and salon reception. */
@@ -505,7 +505,7 @@ body[data-ready] #loading{display:none}
 #brief .task.done .meter:after{display:none}
 #brief .task.done{border-color:#30614b}
 #brief .task.done .meter svg{background:#30614b;top:20px;left:20px}
-#photoWish b{color:#fff8ee}
+#expandWish{color:#fff8ee}
 #photoWish img,.product b{transition:transform .3s}
 #photoWish:hover img{transform:scale(1.18)}
 #kit,#orbit,#dock{background:linear-gradient(150deg,#3f252cf7,#23151bf7);box-shadow:0 16px 60px #270f1c47,inset 0 1px #fff1dc12}
@@ -848,87 +848,13 @@ body[data-chair="moving"] #thoughtBubble{opacity:0}
  .tb-text{font-size:11.5px}
 }
 
-/* --- Paket 2: Kasa ve Para Üstü Mini Oyunu --- */
-dialog:has(#checkoutPanel){
- width:min(540px,95vw);padding:24px;
- background:linear-gradient(148deg,#3f272d,#211519 76%);
- border:1px solid #f4c89748;
-}
-#checkoutPanel{display:grid;gap:14px}
-.co-head{display:flex;align-items:center;gap:12px;padding-right:32px}
-.co-head img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #f5cc9970}
-.co-head small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
-.co-head h2{margin:0;font-size:28px;line-height:1.1}
-.co-due{margin-left:auto;font-size:22px;color:#331c1e;background:linear-gradient(120deg,#fae0b8,#eab980);padding:6px 13px;border-radius:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.paying .walking{display:none}
+#counterPay{position:absolute;bottom:2vh;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:10px 16px;text-align:center;color:#ffedd8;background:#301d2af2;border-radius:16px;font-size:clamp(12px,1.5vw,16px)}
+#counterPay button{color:#35202a;background:#ffdfac;border-radius:12px;padding:7px 10px;margin:4px;font-weight:700}
+#counterPay button:disabled{opacity:.45}
 
-/* Kart POS cihazı */
-.co-pos{background:linear-gradient(160deg,#2d313a,#191c22);border:1px solid #ffffff1c;border-radius:18px;padding:16px;box-shadow:inset 0 2px 8px #00000055,0 10px 24px #0f070a52;display:grid;gap:12px;max-width:300px;width:100%;margin:4px auto 0}
-.co-pos-screen{background:linear-gradient(145deg,#1d353c,#14262b);border:2px solid #496770;border-radius:11px;padding:12px;text-align:center;display:grid;gap:4px;transition:background .25s,border-color .25s}
-.co-pos-screen small{font-size:10px;letter-spacing:.14em;color:#9cc7cf}
-.co-pos-screen strong{font-size:28px;color:#eaf9fc;font-variant-numeric:tabular-nums}
-.co-pos-screen span{font-size:12px;color:#b8e0e6}
-.co-pos-screen.approved{background:linear-gradient(145deg,#1c4a35,#133325);border-color:#68c996}
-.co-pos-screen.approved span{color:#b7f7d2;font-weight:700}
-.co-pos-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 22px}
-.co-pos-pad i{display:block;height:10px;border-radius:4px;background:#3e434f;border-bottom:2px solid #12141a}
-.co-bank-card{
- position:relative;max-width:270px;width:100%;margin:0 auto;padding:16px 18px;border-radius:15px;
- background:linear-gradient(135deg,#8d3751,#4b1d30 58%,#2b1320);
- border:1px solid #f7cf9c55;box-shadow:0 12px 26px #12050b66;
- display:grid;justify-items:start;gap:6px;text-align:left;color:#fff4e6;
- transition:transform .35s cubic-bezier(.22,1.1,.36,1),box-shadow .35s;
-}
-.co-bank-card:hover:enabled{transform:translateY(-3px);background:linear-gradient(135deg,#9b3f5b,#542136 58%,#311625)}
-.co-bank-card.tapping{transform:translateY(-28px) scale(.96);box-shadow:0 0 24px #f5cc9666}
-.co-chip{width:32px;height:22px;border-radius:5px;background:linear-gradient(135deg,#f8dfaa,#c7944b);border:1px solid #fff3d188;margin-bottom:6px}
-.co-wave{position:absolute;top:14px;right:15px;color:#f7d5a8}
-.co-bank-card small{font-size:9px;letter-spacing:.16em;color:#f0cbb7}
-.co-bank-card b{font-size:14px;letter-spacing:.08em;color:#fff6e8}
-
-/* Nakit ödeme & kasa çekmecesi */
-.co-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#1a0f137a;border:1px solid var(--line);border-radius:14px;padding:11px 14px}
-.co-summary span{display:block;font-size:11px;color:var(--muted)}
-.co-summary strong{font-size:19px;font-variant-numeric:tabular-nums}
-.co-given-bills{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--line)}
-.tl-mini{font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;border:1px solid #ffffff38;color:#fff}
-.co-notice{background:#fff5ea12;border:1px solid #f5cc993d;border-radius:13px;padding:10px 13px;font-size:13px;line-height:1.45;color:#ffeedc;font-style:italic}
-.co-notice.warn{background:#b8383430;border-color:#eb7a6e;color:#ffd9d2;animation:coShake .34s ease}
-.co-notice.ok{background:#2d6e5038;border-color:#74cf9f;color:#d6fbe4}
-@keyframes coShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}60%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
-.co-tray-wrap{display:grid;gap:7px}
-.co-tray-wrap .row small{font-size:12px;color:var(--muted)}
-.co-tray-wrap #clearTray{flex:none;padding:5px 11px;font-size:11px;min-height:auto}
-.co-tray{min-height:58px;background:linear-gradient(180deg,#25161b,#1b1014);border:1px dashed #f2c48e48;border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.co-tray-empty{font-size:12px;color:#b89e98;margin:auto}
-.co-drawer-title{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:-6px}
-.co-drawer{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#190e1299;border:1px solid #f3c6952e;border-radius:16px;padding:10px}
-.tl-money{position:relative;font-weight:700;color:#fff;text-shadow:0 1px 2px #00000066;border:1px solid #ffffff44;transition:transform .14s,filter .14s}
-.tl-money:hover{filter:brightness(1.1);transform:translateY(-1px)}
-.tl-bill{height:48px;border-radius:9px;padding:4px 8px;gap:3px;box-shadow:inset 0 0 0 2px #ffffff22,0 4px 10px #0000003d}
-.tl-bill b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}
-.tl-bill small{font-size:12px;opacity:.92}
-.tl-coin{
- width:48px;height:48px;border-radius:50%;margin:0 auto;padding:0;gap:1px;
- background:radial-gradient(circle at 38% 35%,#eef1f5 0%,#bfc6ce 53%,#c89c52 56%,#f6d78a 74%,#a57834 100%)!important;
- color:#2b221a;text-shadow:0 1px 0 #ffffff88;border:2px solid #f8dfa0;
- box-shadow:0 4px 10px #0000004a,inset 0 1px 3px #fff8;
-}
-.tl-coin b{font-size:16px;color:#2b221a}
-.tl-coin small{font-size:11px;color:#2b221a}
-.tl-chip{height:34px;padding:4px 10px;font-size:12px;border-radius:8px}
-.tl-chip.tl-coin{width:36px;height:36px;margin:0;border-radius:50%;font-size:11px}
-
-/* Gerçekçi TL Banknot Renk Paletleri */
-[data-denom="200"]{background:linear-gradient(135deg,#9f5f8f,#6f3d67 60%,#b57aa0)}
-[data-denom="100"]{background:linear-gradient(135deg,#3f78a8,#285078 60%,#5a95c4)}
-[data-denom="50"]{background:linear-gradient(135deg,#d68238,#a55820 60%,#e69e56)}
-[data-denom="20"]{background:linear-gradient(135deg,#4f915b,#2f663c 60%,#6eb07a)}
-[data-denom="10"]{background:linear-gradient(135deg,#c94c5b,#8f2d3b 60%,#dc6a77)}
-[data-denom="5"]{background:linear-gradient(135deg,#8d679c,#5d3f6b 60%,#a882b5)}
-@media(max-width:480px){
- .co-drawer{grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}
- .tl-bill{height:42px}
- .tl-bill b{font-size:15px}
- .co-head h2{font-size:23px}
- .co-due{font-size:18px;padding:5px 10px}
-}
+.largeRef{position:relative;width:min(100%,56dvh);margin:auto}
+:is(#photoWish,.largeRef) canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:grab}
+.refZoom{position:absolute;bottom:8px;left:8px;display:flex;gap:3px}
+.refZoom button,#expandWish{background:#311923dd;color:white;border-radius:50%;width:30px;height:30px;padding:4px}
+@media(max-width:900px){#brief:not(.open) .refZoom{display:none}#brief.open #photoWish{width:min(100%,30dvh)}}

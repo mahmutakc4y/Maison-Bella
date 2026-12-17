@@ -1,7 +1,7 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
  upgrades, hours, contracts, lightFilters, themes, costs, icons, icon,
- hardness, order, art, dialog, brief, stage, ring, opts, visitCache, clientThoughts
+ hardness, order, art, dialog, brief, stage, ring, opts, visitCache, clientThoughts, cashValues, drawerStock, changeReplies
 } from './data.js';
 import {
  tone, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
@@ -426,6 +426,7 @@ function makeCard(){
  try{
   setStyle(k===10?finish:startingStyle());setEyesClosed(false);setMasks({});setBase();
   applyLook(lookSteps());render();
+  sculpture?.saveReference();
   const canvas=sculpture?sculpture.capture(584):art;
   const c=document.createElement('canvas');c.width=c.height=540;
   const g=c.getContext('2d');g.filter=lightFilters[save.light];g.drawImage(canvas,0,0,540,540);
@@ -436,19 +437,55 @@ function makeCard(){
  }
  return idealPhoto
 }
+function referenceView(canvas,state){
+ const draw=()=>sculpture.renderReference(canvas,state.yaw,state.zoom);
+ let start;
+ canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId);
+  start=[e.clientX,state.yaw];
+ };
+ canvas.onpointermove=e=>{
+  if(!start||!canvas.hasPointerCapture(e.pointerId))return;
+  state.yaw=Math.max(-1.83,Math.min(1.83,start[1]-(e.clientX-start[0])*4/canvas.clientWidth));
+  draw();
+ };
+ function zoom(factor){
+  state.zoom=Math.max(.72,Math.min(2.6,state.zoom*factor));draw();
+ }
+ canvas.onwheel=e=>{e.preventDefault();e.stopPropagation();zoom(Math.exp(-e.deltaY*.002))};
+ canvas.parentElement.querySelector('[data-minus]').onclick=()=>zoom(.85);
+ canvas.parentElement.querySelector('[data-plus]').onclick=()=>zoom(1/.85);
+ canvas.style.filter=lightFilters[save.light];draw();
+ return draw;
+}
 function photoBrief(){
+ const state={yaw:0,zoom:1.1};
+ const controls='<span class="refZoom"><button data-minus aria-label="Uzaklaştır">−</button><button data-plus aria-label="Yakınlaştır">+</button></span>';
+ makeCard();
  const who=visitor(),tasks=goal(),{label}=commission();
- brief.innerHTML='<div class="tag">'+icon('image')+' Referans fotoğrafı</div><h1>'+who.name+'</h1><div class="subtitle">'+job()[1]+'</div>'+
- '<button id="photoWish" aria-label="İstenen makyajı büyüt"><img alt="Müşterinin istediği makyaj" src="'+makeCard()+'"><b>'+icon('lens')+'</b></button>'+
+ brief.innerHTML='<div class="tag">'+icon('image')+' Referans</div><h1>'+who.name+'</h1><div class="subtitle">'+job()[1]+'</div>'+
+ '<div id="photoWish">'+(sculpture?'<canvas width="384" aria-label="Döndürmek için sürükle"></canvas>'+controls:'<img alt="Hedef" src="'+idealPhoto+'">')+'<button id="expandWish" aria-label="Referansı büyüt">'+icon('lens')+'</button></div>'+
  '<div class="row wishScore"><span>Uyum</span><b id="likeness"></b></div><div class="wishTrack"><i></i></div>'+
  '<div class="tasks">'+tasks.map(([k,c])=>{
   const p=products[k],tone=p.colors[c];
   return '<button class="task" aria-label="'+p.label+' · '+tone.name+'"><span class="dot" style="background:'+tone.hex+'"></span>'+sprite(k)+'<span class="meter"></span></button>'
  }).join('')+'</div>'+
  '<div class="row compact"><small id="count"></small><button id="bonus" aria-label="Ek istek · '+label+'" title="'+label+'">'+icon('spark')+' <b>+25</b></button></div>';
- $('#photoWish').onclick=()=>{
-  if(innerWidth<=900&&!brief.classList.contains('open')){brief.classList.add('open');return}
-  modal('<h2>'+who.name+'</h2><p>'+job()[1]+'</p><img class="result referenceFull" src="'+idealPhoto+'" alt="Hedef görünüm"><button class="primary" id="returnLook">Makyaja dön</button>');$('#returnLook').onclick=()=>dialog.close()
+ const refresh=sculpture&&referenceView($('#photoWish canvas'),state);
+ $('#photoWish').onclick=e=>{
+  e.stopPropagation();
+  if(innerWidth<=900&&!brief.classList.contains('open')){
+   brief.classList.add('open');
+   return;
+  }
+  if(!e.target.closest('#expandWish')&&sculpture)return;
+  const view=sculpture?'<div class="largeRef"><canvas width="768"></canvas>'+controls+'</div>':'<img class="result" src="'+idealPhoto+'" alt="Hedef">';
+  modal('<h2>'+who.name+'</h2><p>'+job()[1]+'</p>'+view+'<button class="primary" id="returnLook">Makyaja dön</button>');
+  if(sculpture){
+   referenceView($('.largeRef canvas'),state);
+   dialog.addEventListener('close',refresh,{once:true});
+  }
+  $('#returnLook').onclick=()=>dialog.close();
  };
  $('#bonus').onclick=()=>{
   const {k,finish}=commission();
@@ -1139,132 +1176,65 @@ function chooseCashTender(total){
 }
 function decomposeCash(amount){
  const out=[];let rem=amount;
- for(const d of CASH_DENOMS){
+ for(const d of cashValues){
   while(rem>=d){out.push(d);rem-=d}
  }
  return out;
 }
-function checkoutPanel({money,rating,bonus,stars,ticket,onComplete}){
- const who=visitor(),client=customerData(who);
- const method=Math.random()<0.45?'card':'cash';
- let settled=false;
- const finishPayment=()=>{
-  if(settled||ticket!==save.round||!dialog.open)return;
-  settled=true;
-  dialog.close();
-  onComplete(method);
- };
-
- if(method==='card'){
-  modal('<section id="checkoutPanel" class="co-card-mode" aria-label="Kart ile ödeme">'+
-   '<div class="co-head"><img alt="" src="'+assets[client.key]+'"><div><small>Ödeme · Kart</small><h2>'+client.name+'</h2></div><b class="co-due">'+money+' ₺</b></div>'+
-   '<div class="co-pos">'+
-    '<div class="co-pos-screen" id="posScreen"><small>MAISON BELLA · POS</small><strong>'+money+' ₺</strong><span id="posStatus">Temassız kart bekleniyor…</span></div>'+
-    '<div class="co-pos-pad" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>'+
-   '</div>'+
-   '<button type="button" id="tapCard" class="co-bank-card" aria-label="Kartı POS cihazına okut">'+
-    '<span class="co-chip"></span><span class="co-wave">'+icon('card')+'</span>'+
-    '<small>TEMASSIZ BANKA KARTI</small><b>'+client.name.toLocaleUpperCase('tr-TR')+'</b>'+
-   '</button>'+
-   '<div class="actions"><button id="posCancel" class="secondary">Geri dön</button><button id="posPay" class="primary">'+icon('card')+' Kartı okut ('+money+' ₺)</button></div>'+
-  '</section>');
-  let busy=false;
-  const runPos=()=>{
-   if(busy||settled)return;
-   busy=true;
-   $('#posPay').disabled=true;$('#tapCard').disabled=true;$('#posCancel').disabled=true;
-   $('#tapCard').classList.add('tapping');
-   $('#posStatus').textContent='Kart okunuyor…';
-   tone(1480,0,.08,.05);
-   setTimeout(()=>{
-    if(!dialog.open)return;
-    $('#posScreen').classList.add('approved');
-    $('#posStatus').textContent='ONAYLANDI ✓  ·  +'+money+' ₺';
-    tone(1975,0,.11,.05);tone(2637,.09,.18,.04);
-    setTimeout(finishPayment,720);
-   },580);
-  };
-  $('#posPay').onclick=runPos;
-  $('#tapCard').onclick=runPos;
-  $('#posCancel').onclick=()=>dialog.close();
-  return;
+function checkoutPanel({money,rating,ticket,onComplete}){
+ const card=Math.random()<.45,paid=card?money:chooseCashTender(money);
+ const stock=drawerStock(save.coins),tray=[];
+ const hud=document.createElement('section');
+ hud.id='counterPay';hud.className='glass';
+ $('#shop').append(hud);
+ const total=()=>tray.reduce((a,b)=>a+b,0);
+ let closed=false;
+ function finish(short=false){
+  if(closed||ticket!==save.round)return;
+  closed=true;
+  const received=paid-total();
+  hud.textContent=short?changeReplies[Number(rating>=72)]:'Ödeme alındı · '+received+' ₺';
+  tone(880);
+  setTimeout(()=>{
+   shopRoom?.endPayment();
+   hud.remove();
+   onComplete(card?'card':'cash',received);
+  },short?2400:650);
  }
-
- // Nakit Ödeme & Para Üstü Mini Oyunu
- const paid=chooseCashTender(money);
- const expectedChange=paid-money;
- const paidBills=decomposeCash(paid);
- const tray=[];
- const traySum=()=>tray.reduce((a,b)=>a+b,0);
-
- modal('<section id="checkoutPanel" class="co-cash-mode" aria-label="Nakit ödeme ve para üstü">'+
-  '<div class="co-head"><img alt="" src="'+assets[client.key]+'"><div><small>Ödeme · Nakit</small><h2>'+client.name+'</h2></div><b class="co-due">'+money+' ₺</b></div>'+
-  '<div class="co-summary">'+
-   '<div><span>Toplam tutar</span><strong>'+money+' ₺</strong></div>'+
-   '<div><span>Verilen nakit</span><strong class="gold">'+paid+' ₺</strong></div>'+
-   '<div class="co-given-bills">'+paidBills.map(b=>'<span class="tl-mini" data-denom="'+b+'">'+b+' ₺</span>').join('')+'</div>'+
-  '</div>'+
-  '<div id="cashNotice" class="co-notice" role="status">“Buyurun, '+paid+' ₺. Para üstümü alabilir miyim?”</div>'+
-  '<div class="co-tray-wrap">'+
-   '<div class="row"><small>Tezgâhtaki para üstü: <b id="trayTotal">0 ₺</b></small><button id="clearTray" class="secondary" type="button">Temizle</button></div>'+
-   '<div id="changeTray" class="co-tray"><span class="co-tray-empty">Aşağıdaki kasadan banknot veya madeni para seç</span></div>'+
-  '</div>'+
-  '<div class="co-drawer-title">Kasa çekmecesi</div>'+
-  '<div id="cashDrawer" class="co-drawer">'+
-   CASH_DENOMS.map(d=>'<button type="button" class="tl-money '+(d===1?'tl-coin':'tl-bill')+'" data-denom="'+d+'" aria-label="'+d+' TL ekle"><b>'+d+'</b><small>₺</small></button>').join('')+
-  '</div>'+
-  '<div class="actions"><button id="cashCancel" class="secondary">Geri dön</button><button id="confirmChange" class="primary">'+icon('check')+' Onayla</button></div>'+
- '</section>');
-
- const notice=$('#cashNotice'),trayEl=$('#changeTray'),totalEl=$('#trayTotal');
- const renderTray=()=>{
-  const sum=traySum();
-  totalEl.textContent=sum+' ₺';
-  if(!tray.length){
-   trayEl.innerHTML='<span class="co-tray-empty">Aşağıdaki kasadan banknot veya madeni para seç</span>';
+ function select(key){
+  if(closed)return;
+  if(card){
+   if(key==='pos')finish();
    return;
   }
-  trayEl.innerHTML=tray.map((d,i)=>'<button type="button" class="tl-money tl-chip '+(d===1?'tl-coin':'tl-bill')+'" data-denom="'+d+'" data-idx="'+i+'" title="Geri al">'+d+' ₺</button>').join('');
-  trayEl.querySelectorAll('.tl-chip').forEach(btn=>btn.onclick=()=>{
-   tray.splice(+btn.dataset.idx,1);
-   tone(340,0,.06,.03);
-   renderTray();
-  });
- };
- $$('#cashDrawer .tl-money').forEach(btn=>btn.onclick=()=>{
-  if(settled)return;
-  const d=+btn.dataset.denom;
-  if(tray.length>=28)return;
-  tray.push(d);
-  tone(d===1?1320:520+Math.min(400,d*1.5),0,d===1?.09:.06,.035);
-  notice.classList.remove('warn','ok');
-  renderTray();
- });
- $('#clearTray').onclick=()=>{
-  if(settled||!tray.length)return;
-  tray.length=0;tone(300,0,.06,.03);renderTray();
- };
- $('#cashCancel').onclick=()=>dialog.close();
- $('#confirmChange').onclick=()=>{
-  if(settled)return;
-  const sum=traySum();
-  if(sum===expectedChange){
-   notice.classList.remove('warn');notice.classList.add('ok');
-   notice.textContent='“Teşekkür ederim, tam tutar! Harika bir deneyimdi!”';
-   $('#confirmChange').disabled=true;$('#clearTray').disabled=true;$('#cashCancel').disabled=true;
-   tone(880,0,.09,.05);tone(1318,.08,.18,.05);
-   setTimeout(finishPayment,680);
-   return;
+  if(key==='undo'&&tray.length)stock[tray.pop()]++;
+  if(key==='give'&&total()===paid-money)return finish();
+  if(key==='forgive'&&total()<paid-money)return finish(true);
+  if(cashValues.includes(key)&&stock[key]&&total()+key<=paid-money){
+   stock[key]--;tray.push(key);
   }
-  notice.classList.remove('ok','warn');
-  void notice.offsetWidth;
-  notice.classList.add('warn');
-  notice.textContent=sum<expectedChange
-   ?'“Şey, para üstü biraz eksik gibi… Tekrar hesaplar mısın?”'
-   :'“Fazla para üstü koydun, hakkın geçmesin! Birazını geri al.”';
-  tone(220,0,.14,.045);tone(185,.1,.16,.04);
+  update();
+ }
+ function update(){
+  const due=paid-money-total();
+  hud.innerHTML='<strong>Hesap '+money+' ₺</strong> · '+(card?'Kart · POS’a dokunarak onayla':
+   'Nakit '+paid+' ₺ · Para üstü '+(paid-money)+' ₺ · Tezgahta '+total()+' ₺'+
+   '<div><button data-key="undo" '+(tray.length?'':'disabled')+'>Geri al</button>'+
+   (due?'<button data-key="forgive">Bozuk yok, hakkını helal et bacım</button>':'<button data-key="give">Teslim et</button>')+'</div>');
+  if(shopRoom)shopRoom.updatePayment(stock,tray);
+  else hud.innerHTML+='<div>'+(card?'<button data-key="pos">POS</button>':cashValues.map(d=>'<button data-key="'+d+'">'+d+' ₺ ×'+stock[d]+'</button>').join(''))+'</div>';
+ }
+ hud.onclick=e=>{
+  const key=e.target.dataset.key;
+  if(key==='focus')shopRoom.focusPayment();
+  else if(key)select(Number(key)||key);
  };
- renderTray();
+ if(!shopRoom)return update();
+ hud.textContent='Müşteri kasaya geliyor…';
+ shopRoom.beginPayment(card?['Kart']:decomposeCash(paid),money,select,()=>{
+  hud.innerHTML='<button data-key="focus">Kasaya yaklaş</button>';
+
+ },update);
 }
 
 export function initUIControls(){

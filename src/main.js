@@ -139,8 +139,8 @@ function photo(size){
 function download(){
  const a=document.createElement('a');a.download='Maison Bella - '+actorName()+'.png';const c=surface();c.filter=lightFilters[save.light];c.drawImage(visiblePhoto(),0,0);a.href=c.canvas.toDataURL();a.click();c.canvas.width=0;
 }
-function archive(score){
- save.album.unshift({name:actorName(),person:faceProfile(),model:faces.indexOf(face),tag:save.mode?'Serbest stil':job()[1],score,view:{...viewAngles},lighting:save.light,lids:eyesClosed,steps:structuredClone(actions.slice(Math.max(0,actions.findLastIndex(a=>a.type==='clear')))),img:photo(512)});
+function archive(score,img=photo(512)){
+ save.album.unshift({name:actorName(),person:faceProfile(),model:faces.indexOf(face),tag:save.mode?'Serbest stil':job()[1],score,view:{...viewAngles},lighting:save.light,lids:eyesClosed,steps:structuredClone(actions.slice(Math.max(0,actions.findLastIndex(a=>a.type==='clear')))),img});
  save.album=save.album.slice(0,12);persist();
 }
 
@@ -245,14 +245,23 @@ $('#finish').onclick=()=>{
    return toast('Portfolyona eklendi.');
   }
   const departing=job()[0],departName=actorName();
-  const finalize=payment=>{
-   archive(rating);tone(523);tone(659,.12);tone(784,.25);
+  const result=photo(512);
+  const finalize=(payment,received=money)=>{
+   archive(rating,result);tone(523);tone(659,.12);tone(784,.25);
    if(eyesClosed)setEyes(false);
-   if(!settle(money,rating,bonus,stars,payment))return;
-   shopRoom?.makeover();runWalk(false,departing,money,departName);
+   if(!settle(received,rating,bonus,stars,payment))return;
+   shopRoom?.makeover();runWalk(false,departing,received,departName);
   };
   if(money<=0){dialog.close();finalize('');return}
-  checkoutPanel({money,rating,bonus,stars,ticket,onComplete:finalize});
+  dialog.close();
+  station?.leave();
+  walking=true;skipWalk=null;
+  $('#shop').hidden=false;$('#shop').classList.add('moving','paying');
+  $('#overObject').hidden=true;
+  checkoutPanel({money,rating,ticket,onComplete:(method,received)=>{
+   $('#shop').classList.remove('paying');
+   finalize(method,received);
+  }});
  };
 };
 $('#gallery').onclick=()=>{

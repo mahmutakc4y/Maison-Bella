@@ -613,3 +613,22 @@ export {
  order, hardness, looks, icons, icon, key, defaults,
  lightFilters, themes, costs, upgrades, hours, contracts, clientThoughts
 };
+
+export const cashValues=[200,100,50,20,10,5,1];
+export function drawerStock(balance){
+ // Reserve small change first, then pack the balance into larger notes.
+ const stock={};
+ for(const d of [...cashValues].reverse()){
+  stock[d]=Math.min(d===1?9:2,Math.floor(balance/d));
+  balance-=stock[d]*d;
+ }
+ for(const d of cashValues){
+  stock[d]+=Math.floor(balance/d);
+  balance%=d;
+ }
+ return stock;
+}
+export const changeReplies=[
+ 'Bozuklar da mı makyaja gitti? Hadi, bu seferlik olsun!',
+ 'Haha, helal olsun bacım! Güzelliğime sayalım.'
+];

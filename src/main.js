@@ -56,7 +56,7 @@ function choose(k,color){
  if(scale>1)focusArea();
  if(color!==undefined){config().color=color;config().hex=null}
  $$('#products .product').forEach((el,i)=>{el.classList.toggle('selected',i===id);el.setAttribute('aria-pressed',i===id)});
- if(innerWidth<=900)$$('.product')[id].scrollIntoView({block:'nearest',inline:'center'});
+ if(id<20&&innerWidth<=900)$$('.product')[id].scrollIntoView({block:'nearest',inline:'center'});
  options();tone(320+k*22);
 }
 
@@ -64,7 +64,7 @@ function wear(remove=false){
  commit({type:id===11?'jewel':'clip',value:remove?null:[config().color,config().mode]});options();
 }
 function prepareWand(){
- const i=blend?1:[0,0,0,1,1,2,3,2,4,5,0,0,5,2,1,2,1,3,2,0][id];
+ const i=blend?1:[0,0,0,1,1,2,3,2,4,5,0,0,5,2,1,2,1,3,2,0,0,0,0,2,2][id];
  const x=[195,480,753,1032,1318,1608][i],w=[358,162,136,134,184,150][i];
  const c=$('#wand').getContext('2d'),image=pictures.wands;
  c.clearRect(0,0,380,887);

@@ -52,7 +52,7 @@ function showTray(extra){
 }
 
 function productList(){
- $('#products').innerHTML=products.map((p,k)=>'<button class="product" title="'+p.tip+'">'+sprite(k)+p.label+'</button>').join('');
+ $('#products').innerHTML=products.slice(0,20).map((p,k)=>'<button class="product" title="'+p.tip+'">'+sprite(k)+p.label+'</button>').join('');
  $$('.product').forEach((el,k)=>el.onclick=()=>choose(k));
 }
 
@@ -80,6 +80,7 @@ function options(){
  html+='<div class="palette">'+p.colors.map(({name,hex},i)=>'<button class="swatch '+(!s.hex&&i===s.color?'active':'')+'" aria-label="'+name+'" title="'+name+'" style="background-color:'+hex+'"></button>').join('')+'</div>';
  html+='<div class="choices">'+p.modes.map((label,m)=>'<button class="'+(m===s.mode?'active':'')+'">'+label+'</button>').join('')+'</div>';
  if(accessory())html+='<p>'+p.tip+'</p><button id="wear" class="primary">'+(id===19?(clip?'Tokayı çıkar':'Tokayı tak'):(jewel?'Küpeleri çıkar':'Küpeleri tak'))+'</button>';
+ if(id>=20)html='<h3>'+p.label+'</h3><p>'+p.tip+'</p>';
  opts.innerHTML=html;
  $$('.swatch').forEach((el,k)=>el.onclick=()=>{s.color=k;s.hex=null;setErase(false);setBlend(false);if(accessory())wear();else options();tone(520+20*k)});
  $$('#options .choices button').forEach((el,k)=>el.onclick=()=>{s.mode=k;if(accessory())wear();else options()});
@@ -89,8 +90,10 @@ function options(){
   if(layers[10]){modal('<h2>Saç modeli değişsin mi?</h2><p>Yeni modelde saç boyası temizlenir. Makyajın korunur.</p><button class="primary" id="change">Modeli değiştir</button>');$('#change').onclick=change}
   else change();
  });
- if(!accessory())$('#paletteLab').onclick=()=>mixPanel();
- if(!accessory())$('#options input[type=color]').onchange=e=>{s.hex=e.target.value;setErase(false);setBlend(false);options()};
+ opts.insertAdjacentHTML('afterbegin','<details '+(id>=20?'open':'')+'><summary style="cursor:pointer">Cilt Bakımı · isteğe bağlı</summary><div class="choices" style="flex-wrap:wrap">'+products.slice(20).map((tool,i)=>'<button data-care="'+(20+i)+'" class="'+(id===20+i?'active':'')+'">'+tool.label+'</button>').join('')+'</div></details>');
+ $$('[data-care]').forEach(el=>el.onclick=()=>choose(+el.dataset.care));
+ if(id<20&&!accessory())$('#paletteLab').onclick=()=>mixPanel();
+ if(id<20&&!accessory())$('#options input[type=color]').onchange=e=>{s.hex=e.target.value;setErase(false);setBlend(false);options()};
  if(accessory())$('#wear').onclick=()=>wear(!!(id===11?jewel:clip));
  $$('.task').forEach((el,i)=>el.classList.toggle('chosen',goal()[i][0]===id));
  $('#brush').hidden=accessory();
@@ -1109,7 +1112,7 @@ function reactClientThought(reaction){
   targetColor:targetShade?targetShade.name.toLocaleLowerCase('tr-TR'):'',
   title:save.mode?'serbest stil':job()[1].toLocaleLowerCase('tr-TR')
  });
- const urgent=['warn','taskDone','almostDone'].includes(reaction.mood)||['taskDone','almostDone','wrongProduct','wrongColor','overdone'].includes(reaction.type);
+ const urgent=reaction.care||['warn','taskDone','almostDone'].includes(reaction.mood)||['taskDone','almostDone','wrongProduct','wrongColor','overdone'].includes(reaction.type);
  showClientThought(reaction.mood,text,{force:urgent});
 }
 

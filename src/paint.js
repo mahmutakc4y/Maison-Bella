@@ -170,6 +170,7 @@ function setEyes(value){
 }
 let face,style=0,jewel=null,clip=null,masks={},layers={},native,base,frame,lights,raw,preview=false,splitAt=.5;
 function mask(id,mode=0){
+ if(id>=20)return mask(0);
  let key=[id,[0,4,5,6].includes(id)&&eyesClosed,id===10?style:0,[2,5,6,7,10,13,15,16,17,18].includes(id)?mode:0].join('/');
  if(masks[key])return masks[key];
  if(id===10&&sculpture){
@@ -315,6 +316,11 @@ function render(x=0,y=0,w=S,h=S){
    const detail=l-(lights[i-2]+lights[i+2]+lights[i-S*2]+lights[i+S*2])*.25||0;
    const glint=(Math.imul(i^(i>>>8),1597334677)>>>0)/4294967296;
    let k=1,shine=0,blend=0,relief=detail;
+   if(id===20){
+    const u=i%S,v=Math.floor(i/S),d=Math.hypot(u%17-8,(v+7*Math.floor(u/17))%17-8);
+    k=.85+.12*glint+(Math.abs(d-6)<1?.23:0);
+   }
+   if(id===22){blend=.7;shine=26+Math.max(0,l-130)*.65}
    if(id===12){relief*=.18;k=.95+(l-152)*.002;blend=mode?.03:.26}
    if(id===13){k=.75+l*.0014;relief*=.4}
    if(id===14){if(l>154)continue;k=lens(i,l,mode);relief*=.66}
@@ -339,7 +345,7 @@ function render(x=0,y=0,w=S,h=S){
    }
    if(mode===2&&[1,3,4,9].includes(id)&&glint>.93)shine+=(glint-.93)*1740;
    if(id===10){k=clamp(l/({lara:155,ada:110,maya:82,defne:91,selin:92,mina:80}[face.key]||98),.09,1.62);relief*=.52;blend=.16;shine=Math.max(0,l-142)*.45}
-   const gloss=id===9?.86:id===8?mode*.34:id===3?.27+mode*.16:id===4||id===1?.18*mode:id===16||id===18?.62:id===0?.08*mode:0;
+   const gloss=id===22?.9:id===9?.86:id===8?mode*.34:id===3?.27+mode*.16:id===4||id===1?.18*mode:id===16||id===18?.62:id===0?.08*mode:0;
    const flakes=id===16||id===18?.94:mode===2&&[1,3,4,9].includes(id)?.75:0;
    if(a>.01){
     coatings[i*2]=coatings[i*2]*(1-a)+255*a*gloss;
@@ -375,7 +381,7 @@ function beginStroke(action){
  if(!action.erase&&!action.blend)layers[id].variant=mode;
  softInk=action.blend?smoothSample(layers[id].ink,action.r):null;
  stampTravel=0;stampIndex=0;
- strokeMask=!action.freeDots&&!action.erase&&!action.blend&&(action.lock||[10,13,14,16,17,18].includes(id))?mask(id,mode):null;
+ strokeMask=!action.freeDots&&!action.erase&&!action.blend&&(id>=20||action.lock||[10,13,14,16,17,18].includes(id))?mask(id,mode):null;
  brushColor=rgb(action.hex||products[id].colors[color].hex);coverage.fill(0);painted=false;dirty=null;
 }
 // A stable per-stroke grain keeps the spray pattern intact across undo, reopen and replay.
@@ -418,6 +424,11 @@ function line(a,x,y,u,v){
    painted=true;continue;
   }
   if(erase){if(prev)painted=true;ink[p+3]=prev*(1-delta);continue}
+  if(id===21){
+   const foam=layers[20]?.ink;
+   if(!foam?.[p+3])continue;
+   ink[p+3]=Math.max(prev,foam[p+3]);foam[p+3]=0;painted=true;continue;
+  }
   const next=prev*(1-delta)+delta*lim;
   if(next<.5)continue;
   const ratio=delta*lim/next;
@@ -467,6 +478,16 @@ function restore(actions){
  for(let a of actions)applyAction(a);
  render();
 }
+function careBonus(){
+ const washed=layers[21]?.ink,cream=layers[22]?.ink;
+ if(!washed&&!cream)return 0;
+ let area=0;
+ for(let j=3;j<S*S*4;j+=124){
+  if(layers[20]?.ink[j])continue;
+  area+=(washed?.[j]||0)+(cream?.[j]||0)*(layers[22]?.opacity??1);
+ }
+ return .06*clamp(area*31/(255*200000));
+}
 function evaluate(id,color){
  if(id===19)return clip&&clip[0]===color?1:0;
  if(id===11)return jewel&&jewel[0]===color?1:0;
@@ -494,7 +515,7 @@ function evaluate(id,color){
   const quota=Math.max(1,total*.16+stray*.26);
   return (clamp(sides[0]/quota)+clamp(sides[1]/quota))*.5
  }
- return clamp(good/(total*(id===10?(sculpture?.104:.29):id===3?.47:id===16?.35:.72)+outside*.34||1));
+ return clamp((1+careBonus())*good/(total*(id===10?(sculpture?.104:.29):id===3?.47:id===16?.35:.72)+outside*.34||1));
 }
 
 // Seeded iris colour, fine freckles and beauty spots stay fixed in skin UV space.
@@ -723,6 +744,7 @@ function lookbook(){
 
 
 function analyzeStrokeReaction(a,completedNow=false){
+ if(a?.points&&a.id>=20&&!a.erase&&!a.blend)return {type:['foam','rinse','hydrate'][a.id-20],mood:'happy',care:true};
  if(save.mode)return {type:'freestyle',mood:'happy'};
  if(!a)return null;
  if(a.type==='clear')return {type:'greeting',mood:'hint'};

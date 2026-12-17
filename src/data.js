@@ -444,9 +444,14 @@ function visitAt(round,number=round%requests.length,legacy=false,legacySix=false
  return visit(Math.floor(round/4),number,legacy,legacySix)
 }
 
-const order=[0,12,2,1,3,13,4,14,7,16,5,6,17,8,15,9,18,10];
+products.push(
+ product('Temizleme Köpüğü',palette('faffff','Köpük'),'Temizle',85,.78,0,'Yanaklara ve alna köpük sür, ardından suyla durula.'),
+ product('Su / Yıkama',palette('addfff','Su'),'Durula',95,0,0,'Köpüğün üzerinden suyla geç.'),
+ product('Nemlendirici',palette('ffefe0','Krem'),'Nemlendir',85,.14,0,'Durulanmış cilde sür. Bakım makyaj puanını artırır.')
+);
+const order=[22,0,12,2,1,3,13,4,14,7,16,5,6,17,8,15,9,18,10,20];
 
-const hardness=[.44,.22,.31,.3,.44,.76,.7,.62,.81,.62,.46,0,.34,.44,.88,.7,.39,.72,.94];
+const hardness=[.44,.22,.31,.3,.44,.76,.7,.62,.81,.62,.46,0,.34,.44,.88,.7,.39,.72,.94,0,.55,.8,.35];
 
 // Ready-to-edit studio looks. Each row is one layer with its own finish,
 // opacity and optional second shade for a feathered gradient.
@@ -523,6 +528,9 @@ const contracts=[
 ];
 
 const clientThoughts={
+ foam:['Köpük çok yumuşak! Şimdi suyla durulayalım.'],
+ rinse:['Ferahladım! Biraz da nemlendirici sürelim mi?'],
+ hydrate:['Cildim ışıl ışıl, makyaja hazırım!'],
  greeting:[
   'Bugün {title} için özellikle {color} {product} tonunu hayal ediyorum!',
   'Sana güveniyorum, {color} {product} yüzümde harika duracak.',

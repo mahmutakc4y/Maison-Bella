@@ -75,6 +75,16 @@ Tam uyumda yükseltmeler ve bahşiş öncesi kuaför 138 ₺, manikür 108 ₺ k
 
 JavaScript sözdizimi ve Edge/WebGL 2 kontrolleri geçti. Kilitli odalarda makyaj, randevu sıralama, stok tükenmesi ve dolumu, kayıt yükleme, saç işlemleri, mobil manikür, taşma temizliği, UV ışığı, kombo puanı, 3B POS ve nakit para üstü sınandı.
 
+## Paket 8 — Performans, mimari, canlı pencereler, genel bakışta oda açma ve kasada elde para
+
+- [x] **26b. Oda bazlı occlusion culling, duvar renk uyumu, genel bakışta kilitli oda açma, şeffaf pencereler ve kasada elde para** — 1. şahıs gezintide duvar arkasında ve görüş konisi dışında kalan koridor ve oda içi detay grupları otomatik gizlenir; kapı/görüş açısına yaklaşıldığında veya genel bakışa geçildiğinde anında görünür olur. Ayna çevresi ampuller emissive mesh + tek bir hafif ışıkla optimize edildi ve gereksiz gölge güncellemeleri kaldırıldı.
+
+Ana salon, koridor ve yan odaların duvar materyali, süpürgelik/lambri ve zemin kaplamaları birebir aynı doku ve dünya yüksekliği UV eşlemesiyle birleştirildi. Genel bakış modunda satın alınmamış odalar karanlık silüet, kilit ikonu ve fiyat etiketiyle görünür; yeterli bakiye varsa doğrudan tıklanarak mağazaya girmeden satın alınıp açılır.
+
+Ön cephedeki statik pencere görselleri kaldırılıp gerçek şeffaf camlar ve dışarıda iki şeritte geçen 3B arabalar ile gökyüzünde uçan kuşlar eklendi. Pencereye yaklaşıldığında `F — Dışarıya bak` etkileşimiyle cama yaklaşıp sokağı izleme ve `F` / `Esc` ile dönme sağlandı. Kasada nakit para üstü seçildiğinde banknot ve madeni paralar tezgâh kenarı yerine oyuncunun 1. şahıs elinde yelpaze şeklinde birikir ve teslim edildiğinde müşteriye uzatılır.
+
+JavaScript sözdizimi ve Edge/WebGL 2 kontrolleri geçti. Ayna yönünde occlusion culling ve FPS, duvar renk uyumu, genel bakışta kilitli oda tıklayarak satın alma ve yetersiz bakiye uyarısı, şeffaf camlardan araba/kuş akışı, `F` / `Esc` pencere kamerası ve kasada elde para üstü teslimi sınandı.
+
 ## Paket 9 — Serbest çalışma, evcil hayvanlar ve sokak
 
 - [x] **27. Serbest hizmet seçimi, hayvan bakımı ve genel bakış** — Serbest modda makyaj, kuaför veya manikür seçilir. Oklarla tek tek müşteri değiştirilir. Oda kilitleri çalışmayı engellemez. Para, stok ve mevcut randevu korunur.

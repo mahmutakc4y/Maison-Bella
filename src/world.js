@@ -1520,7 +1520,7 @@ function makeRoom(host){
   tour.resize();camera.zoom=1;Object.assign(camera,{left:-y*a,right:y*a,top:y,bottom:-y});
   camera.position.set(15*Math.sin(angle),1.25+15*Math.tan(tilt),1.65+15*Math.cos(angle));camera.lookAt(0,1.25,1.65);camera.updateProjectionMatrix();draw()
  }
- let counter,contents,terminal,transaction,fromDesk=false,tillHand=null,handPickup=0,handDelivery=0;
+ let counter,contents,terminal,transaction,fromDesk=false,tillHand=null,handPickup=0,handDelivery=0,prevHeldCount=0;
  const tillCamera=new T.PerspectiveCamera(38,1,.02,20);
  scene.add(tillCamera);
  const inks={200:'#844780',100:'#316d9e',50:'#b85e26',20:'#287254',10:'#b63a50',5:'#775788',1:'#916820',Kart:'#163966'};
@@ -1550,38 +1550,39 @@ function makeRoom(host){
   const skin=save.avatar?.skin||0xe6b596,cuff=save.avatar?.apron||0x7c3648;
   const rig=group(tillHand);
   rig.name='heldCashRig';
-  // 1st-person right forearm cuff, palm and fingers holding change directly in view.
-  const arm=group(rig,.042,-.115,.14);arm.rotation.set(.48,-.22,-.24);
-  rod(arm,0,-.075,0,.042,.16,cuff,.048,false);
-  rod(arm,0,.008,0,.043,.016,metal,.044,false);
-  rod(arm,0,.045,0,.033,.07,skin,.036,false);
-  const palm=group(rig,.012,-.038,.02);palm.rotation.set(.22,-.16,-.1);
-  oval(palm,0,0,0,.048,.022,.056,skin,false);
+  // 1st-person right forearm cuff, wrist, palm and fingers connected seamlessly in view.
+  const palm=group(rig,.018,-.044,.024);palm.rotation.set(.2,-.16,-.1);
+  oval(palm,0,0,0,.044,.021,.052,skin,false);
+  const arm=group(palm,.005,-.005,.042);arm.rotation.set(-.24,.06,-.05);
+  const wrist=rod(arm,0,0,.032,.029,.072,skin,.032,false);wrist.rotation.x=Math.PI/2;
+  const band=rod(arm,0,0,.07,.036,.015,metal,.037,false);band.rotation.x=Math.PI/2;
+  const sleeve=rod(arm,0,0,.155,.036,.165,cuff,.041,false);sleeve.rotation.x=Math.PI/2;
   for(let f=0;f<4;f++){
-   const fx=-.027+f*.018;
-   oval(palm,fx,-.004,-.048,.009,.009,.028,skin,false).rotation.x=.32;
+   const fx=-.026+f*.0175;
+   oval(palm,fx,-.003,-.046,.009,.009,.027,skin,false).rotation.x=.32;
   }
   const bills=tray.filter(d=>d>1),coins=tray.filter(d=>d===1);
-  const fan=group(rig,-.006,.012,-.018);
+  const fan=group(rig,-.002,.008,-.016);
   const shownBills=bills.slice(-10);
   const mid=(shownBills.length-1)/2;
   shownBills.forEach((d,i)=>{
    const offset=i-mid;
-   const note=group(fan,offset*.016,Math.abs(offset)*-.0025+.018,-i*.0022);
-   note.rotation.set(-.18,offset*-.045,-offset*.11);
-   box(note,0,0,0,.136,.078,.0024,white,false);
-   box(note,0,0,.0014,.126,.068,.0012,inks[d],false);
-   label(note,d+' ₺',0,0,.0026,.116,.056,inks[d],'#fff8e3','Arial',256);
+   const note=group(fan,offset*.017,Math.abs(offset)*-.0026+.022,i*.0024);
+   note.rotation.set(-.05,offset*-.04,-offset*.11);
+   box(note,0,0,0,.128,.074,.0024,white,false);
+   box(note,0,0,.0014,.119,.065,.0012,inks[d],false);
+   label(note,d+' ₺',0,0,.0026,.11,.055,inks[d],'#fff8e3','Arial',256);
   });
   coins.slice(-8).forEach((_,i)=>{
    const col=i%4,row=Math.floor(i/4);
-   const c=group(palm,-.022+col*.019,.021+row*.007,.008-col*.004);
-   rod(c,0,0,0,.017,.0045,metal,undefined,false);
-   flatLabel(c,'1 ₺',0,.003,0,.024,.018,inks[1]);
+   const c=group(palm,-.024+col*.018,.021+row*.007,.01-col*.004);
+   c.rotation.x=.42;
+   rod(c,0,0,0,.017,.0048,metal,undefined,false);
+   flatLabel(c,'1 ₺',0,.0032,0,.025,.018,inks[1]);
   });
   // Thumb gently pinching the front of the held bills/coins.
-  const thumb=group(palm,-.034,.018,.018);thumb.rotation.set(.18,.36,-.44);
-  oval(thumb,0,0,0,.012,.011,.032,skin,false);
+  const thumb=group(palm,-.03,.019,.022);thumb.rotation.set(.18,.36,-.44);
+  oval(thumb,0,0,0,.013,.012,.033,skin,false);
   positionTillHand();
  }
  function positionTillHand(){
@@ -1591,14 +1592,14 @@ function makeRoom(host){
   const aspect=tillCamera.aspect||1.5;
   const hasCash=tillHand.userData.count>0;
   const e=handDelivery*handDelivery*(3-2*handDelivery);
-  const baseX=clamp(.115*aspect,.065,.19),baseY=hasCash?-.088:-.128,baseZ=-.58;
-  const pop=Math.sin(handPickup*Math.PI)*.016;
+  const baseX=clamp(.105*aspect,.058,.165),baseY=hasCash?-.046:-.082,baseZ=-.55;
+  const pop=Math.sin(handPickup*Math.PI)*.018;
   tillHand.position.set(
-   baseX*(1-e)+.01*e,
-   baseY*(1-e)+.045*e+pop,
+   baseX*(1-e)+.008*e,
+   baseY*(1-e)+.052*e+pop,
    baseZ*(1-e)-1.02*e
   );
-  tillHand.rotation.set(-.34*e,-.12*(1-e),-.06*(1-e));
+  tillHand.rotation.set(-.34*e,-.1*(1-e),-.05*(1-e));
  }
  function deliverPayment(done){
   if(!tillHand||!transaction?.focused){done();return}
@@ -1638,9 +1639,8 @@ function makeRoom(host){
   for(let i=0;i<12;i++)box(terminal,(i%3-1)*.082,.138,.004+Math.floor(i/3)*.061,.067,.018,.049,i===11?0x41ba7d:i===9?0xd1434e:white,false);
   buildHeldCash(tray);
   if(tillHand){
-   const prevCount=tillHand.userData.prevCount??0;
    tillHand.userData.count=tray.length;
-   if(tray.length>prevCount){
+   if(tray.length>prevHeldCount){
     const pStart=performance.now();
     const bounce=now=>{
      if(!tillHand||!transaction)return;
@@ -1650,7 +1650,7 @@ function makeRoom(host){
     };
     requestAnimationFrame(bounce);
    }
-   tillHand.userData.prevCount=tray.length;
+   prevHeldCount=tray.length;
    positionTillHand();
   }
   if(transaction)draw();
@@ -1662,7 +1662,7 @@ function makeRoom(host){
  function beginPayment(bills,money,select,arrived,ready){
   if(windowView)windowView=null;
   transaction={money,select,ready,focused:false,isCard:bills[0]==='Kart'};
-  handDelivery=0;handPickup=0;
+  handDelivery=0;handPickup=0;prevHeldCount=0;
   animating=true;closingIn=false;resize();
   const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?160:route?6100:3000;
   function approach(now){
@@ -1699,7 +1699,7 @@ function makeRoom(host){
   requestAnimationFrame(approach);
  }
  function endPayment(){
-  dispose(tillHand);tillHand=null;handDelivery=0;handPickup=0;
+  dispose(tillHand);tillHand=null;handDelivery=0;handPickup=0;prevHeldCount=0;
   dispose(transaction?.offer);transaction=null;fromDesk=true;
  }
  const tour=createTour(T,host,draw,targetAt,activate);
@@ -1863,7 +1863,7 @@ function makeRoom(host){
   windowCam.aspect=aspect;windowCam.fov=aspect<.82?68:58;
   const e=windowView.t*windowView.t*(3-2*windowView.t);
   const wx=WIN_X[windowView.index]??-3.18;
-  windowTargetCam.position.set(wx,1.78,-2.58);
+  windowTargetCam.position.set(wx,1.74,-2.72);
   windowTargetCam.rotation.order='YXZ';
   windowTargetCam.rotation.set(windowView.pitch,windowView.yaw,0,'YXZ');
   windowCam.position.copy(windowView.fromPos).lerp(windowTargetCam.position,e);
@@ -1875,7 +1875,7 @@ function makeRoom(host){
   if(windowView?.anim)cancelAnimationFrame(windowView.anim);
   const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:320;
   windowView={
-   index,t:0,closing:false,anim:0,yaw:0,pitch:-.04,
+   index,t:0,closing:false,anim:0,yaw:0,pitch:.02,
    fromPos:tour.camera.position.clone(),
    fromQuat:tour.camera.quaternion.clone()
   };
@@ -1978,7 +1978,7 @@ function makeRoom(host){
    const dzDoor=3.04-pz,dxDoor=.65-px;
    const distDoor=Math.hypot(dxDoor,dzDoor);
    const dotDoor=(dxDoor*fx+dzDoor*fz)/(distDoor||1);
-   const canSeeDoorway=distDoor<1.35||(fz>-.18&&dotDoor>-.32);
+   const canSeeDoorway=(distDoor<.55&&fz>-.35)||(fz>-.22&&dotDoor>-.25);
    if(!canSeeDoorway||!rooms.some(r=>save.rooms[r.key])){
     if(zones.corridorDetails)zones.corridorDetails.visible=false;
     for(const r of rooms){
@@ -1992,7 +1992,7 @@ function makeRoom(host){
     const minX=px+(-0.35-px)*scaleZ,maxX=px+(1.65-px)*scaleZ;
     for(const r of rooms){
      const open=!!save.rooms[r.key];
-     const inCone=pz>2.15||(maxX>=r.x-1.35&&minX<=r.x+1.35);
+     const inCone=pz>2.72||(maxX>=r.x-1.35&&minX<=r.x+1.35);
      const vis=open&&inCone;
      if(zones.roomDetails[r.key])zones.roomDetails[r.key].visible=vis;
      if(zones.roomTall[r.key])zones.roomTall[r.key].visible=vis;
@@ -2691,8 +2691,8 @@ function makeRoom(host){
    const car=group(out,spec.x,.22,spec.z);
    if(spec.dir<0)car.rotation.y=Math.PI;
    box(car,0,.22,0,1.92,.38,.92,spec.color,false);
-   box(car,-.08,.54,0,1.08,.32,.8,spec.color,false);
-   box(car,-.07,.55,0,1.1,.25,.82,cabGlass,false);
+   box(car,-.08,.55,0,1.04,.31,.76,spec.color,false);
+   box(car,-.08,.54,0,1.08,.23,.79,cabGlass,false);
    for(const wx of [-.58,.58])for(const wz of [-.44,.44]){
     mesh(car,wheelGeo,tireMat,wx,.02,wz,false);
    }
@@ -2772,11 +2772,11 @@ function makeRoom(host){
   g.beginPath();g.arc(lx,ly+16,7,0,Math.PI*2);g.fill();
   g.fillRect(lx-3,ly+18,6,15);
   // Title & price tag on the right
-  const shortTitle=item.name.split(' &')[0];
+  const shortTitle=item.key==='nails'?'Tırnak & Manikür':item.name.split(' &')[0];
   g.textAlign='left';g.textBaseline='middle';
   g.fillStyle='#ffeede';
   g.font='bold 34px Georgia';
-  g.fillText(shortTitle,148,88);
+  g.fillText(shortTitle,148,88,w-170);
   g.fillStyle=affordable?'#ffd48a':'#d5bec6';
   g.font='bold 54px Georgia';
   g.fillText(item.cost+' ₺',148,150);
@@ -3044,8 +3044,9 @@ function makeRoom(host){
    }
    const pane=mesh(win,new T.PlaneGeometry(1.34,1.84),windowGlassMat,0,0,.04,false);
    room.userData.panes.push(pane);
-   box(win,0,0,.07,.042,1.86,.045,oak,false);
-   box(win,0,.24,.07,1.36,.042,.045,oak,false);
+   // Upper salon vitrine transom bars so the lower viewing pane is completely unobstructed
+   box(win,0,.46,.07,1.36,.042,.045,oak,false);
+   box(win,0,.69,.07,.04,.46,.045,oak,false);
    box(win,0,-.98,.15,1.64,.085,.34,white,false);
   });
   label(room,save.sign||'Maison Bella',0,3.14,-2.91,3.55,.55,refit?'#582937':'#493932','#ffe0ad').userData.use='sign';
@@ -3388,12 +3389,23 @@ function makeRoom(host){
      if(u.startsWith('window:')){
       if(!tour.enabled)break;
       const wx=WIN_X[+u.slice(7)]??-3.18;
-      if(Math.hypot(tour.camera.position.x-wx,tour.camera.position.z+2.94)<3.15)return u;
+      if(Math.hypot(tour.camera.position.x-wx,tour.camera.position.z+2.94)<3.9)return u;
       break;
      }
      return u;
     }
     object=object.parent;
+   }
+  }
+  // When walking up to a window in 1st-person at default eye pitch, surface "Dışarıya bak" automatically.
+  if(tour.enabled&&Math.abs(ndc.x)<.28&&Math.abs(ndc.y)<.38){
+   tour.camera.getWorldDirection(camForward);
+   if(camForward.z<-.42){
+    const px=tour.camera.position.x,pz=tour.camera.position.z;
+    for(let i=0;i<WIN_X.length;i++){
+     const dx=WIN_X[i]-px,dz=-2.94-pz,dist=Math.hypot(dx,dz);
+     if(dist<3.9&&(dx*camForward.x+dz*camForward.z)/(dist||1)>.7)return 'window:'+i;
+    }
    }
   }
  }
@@ -3419,15 +3431,16 @@ function makeRoom(host){
  let drag;
  host.onpointerdown=e=>{
   if(animating||e.button!==0)return;
+  try{host.setPointerCapture(e.pointerId)}catch{}
   if(windowView&&!windowView.closing){
-   host.setPointerCapture(e.pointerId);hint.hidden=true;
+   hint.hidden=true;
    drag=[e.clientX,e.clientY,windowView.yaw,windowView.pitch,false];host.style.cursor='grabbing';return
   }
   if(mirrorView&&!mirrorView.closing){
-   host.setPointerCapture(e.pointerId);hint.hidden=true;
+   hint.hidden=true;
    drag=[e.clientX,e.clientY,mirrorView.yaw,mirrorView.pitch,false];host.style.cursor='grabbing';return
   }
-  host.setPointerCapture(e.pointerId);hint.hidden=true;
+  hint.hidden=true;
   drag=[e.clientX,e.clientY,...(tour.enabled?tour.orientation:[angle,tilt]),false];host.style.cursor='grabbing'
  };
  host.onpointermove=e=>{
@@ -3453,7 +3466,8 @@ function makeRoom(host){
   angle=clamp(drag[2]-(e.clientX-drag[0])*.005,-.48,1.2);tilt=clamp(drag[3]+(e.clientY-drag[1])*.004,.18,.92);resize()
  };
  host.onpointerup=e=>{
-  if(!drag||drag[4]||animating||mirrorView||windowView)return;
+  const was=drag;drag=null;host.style.cursor='grab';
+  if(!was||was[4]||animating||mirrorView||windowView)return;
   activate(targetAt(e))
  };
  function activate(key){

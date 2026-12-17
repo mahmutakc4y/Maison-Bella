@@ -143,8 +143,8 @@ function fittedHead(T,source,gender){
   // Blend the nape into the salon neck earlier than the projecting chin.
   const rear=clamp((.04-z)/.08);
   const taper=clamp((-y-.108+.056*rear)/(.03+.017*rear));
-  const fit=1-taper*clamp(1-.041/Math.max(.001,Math.hypot(x,z+.009)));
-  pos.setXYZ(i,x*fit,y,(z+.009)*fit-.009);
+  const fit=1-taper*clamp(1-.045/Math.max(.001,Math.hypot(x,z+.01)));
+  pos.setXYZ(i,x*fit,y,(z+.01)*fit-.01);
   const [u,v]=makeupUV(x,y,male);
   uv.push(u,v);
   const shade=coverage(u,v);
@@ -160,15 +160,20 @@ function fittedHead(T,source,gender){
  g.setIndex(tri);g.setAttribute('position',pos);
  g.setAttribute('uv1',new T.Float32BufferAttribute(uv,2));
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ g.computeVertexNormals();
  g.computeBoundingBox();g.computeBoundingSphere();g.userData.head=gender;
  return g;
 }
 
+const SKIN_ROUGHNESS=.7;
+
 function studioPerson(T,scene,person,material){
  const index=baseIndex(faces.indexOf(face)),features=person.features||{},root=new T.Group();
  scene.add(root);
- const skin=sampleComplexion(T).multiplyScalar(1.06+(features.skin||0)*.16);
- const tint=skin.clone().convertLinearToSRGB();material.uniforms.complexion.value.copy(tint);
+ const toneScale=1+(features.skin||0)*.095;
+ const skinBase=sampleComplexion(T);
+ const skin=skinBase.clone().multiplyScalar(toneScale);
+ material.uniforms.complexion.value.copy(skinBase);
  function group(parent,x=0,y=0,z=0){const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g}
  function mesh(parent,geo,mat,x=0,y=0,z=0){
   const o=new T.Mesh(geo,mat.isMaterial?mat:new T.MeshStandardMaterial({color:mat,roughness:.61}));
@@ -185,8 +190,9 @@ function studioPerson(T,scene,person,material){
   geometry.setAttribute('uv1',geometry.attributes.uv);
  }
  const model=mesh(head,geometry,material);
- const skinMat=new T.MeshStandardMaterial({color:skin,roughness:.82});
- const neckMat=new T.MeshStandardMaterial({color:skin,roughness:.88,vertexColors:true});
+ model.castShadow=model.receiveShadow=true;
+ const skinMat=new T.MeshStandardMaterial({color:skin,roughness:SKIN_ROUGHNESS,metalness:0});
+ const neckMat=new T.MeshStandardMaterial({color:skin,roughness:SKIN_ROUGHNESS,metalness:0,vertexColors:true});
  const earGold=new T.MeshStandardMaterial({color:0xd4a764,metalness:.35,roughness:.24});
  const jewels=group(head),clips=group(head);
  if(!geometry.userData.head)for(const s of [-1,1]){
@@ -199,21 +205,26 @@ function studioPerson(T,scene,person,material){
  }
  const hair=salonHair(T,head,index,hairPigment(index,person),{mesh,group,oval,profile:person,studio:true});
  const dye=hairCanvas(T,hair.materials,head);
- const throat=new T.CylinderGeometry(.055,.069,.211,80,60,false),p=throat.attributes.position,tones=[];
+ // Extend the neck smoothly up inside the jaw/head so the lower rim tucks in seamlessly.
+ const throat=new T.CylinderGeometry(.045,.068,.234,80,64,false),p=throat.attributes.position,tones=[];
  for(let i=0;i<p.count;i++){
-  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),v=(y+.087)/.18;
-  const tendon=Math.exp(-Math.pow((Math.abs(x)-.008-.034*v)/.008,2));
-  const a=Math.atan2(x,z);
-  const underside=clamp((y+.014)*19);
-  const edge=clamp((-y-.05)*25);
-  const shine=Math.exp(-((a-.13)**2)*5);
-  const shade=(1.13-.61*underside-.14*edge)*(1+.14*tendon+.09*shine-.14*Math.abs(x)/.055)*(.966+.067*sprayDot(i,781));
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),v=clamp((y+.117)/.234);
+  const topInset=clamp((y-.022)/.095);
+  const edge=clamp((-y-.055)/.062);
+  const tendon=Math.exp(-Math.pow((Math.abs(x)-.01-.03*v)/.009,2))*(1-topInset);
+  const taperTop=1-.15*topInset*topInset;
+  const xScale=(1-.11*Math.sin(v*Math.PI)+.24*edge*edge)*taperTop;
+  const zScale=(1-.07*Math.sin(v*Math.PI)+.02*tendon)*taperTop;
+  const zOff=.003*(1-topInset);
+  // Keep upper neck albedo identical to head complexion; apply only subtle shading lower down.
+  const shade=(1-.07*edge)*(1+.022*tendon)*(.99+.02*sprayDot(i,781));
   tones.push(shade,shade,shade);
-  p.setXYZ(i,x*(1-.23*Math.sin(v*Math.PI)+.22*edge*edge),y,z*(1+.045*tendon)+.009*clamp(v)+.012*underside)
+  p.setXYZ(i,x*xScale,y,z*zScale+zOff)
  }
  throat.setAttribute('color',new T.Float32BufferAttribute(tones,3));throat.computeVertexNormals();
- const neck=mesh(root,throat,neckMat,0,-.157,-.009);
- neck.rotation.x=-.045;
+ const neck=mesh(root,throat,neckMat,0,-.144,-.01);
+ neck.rotation.x=-.028;
+ neck.castShadow=neck.receiveShadow=true;
  // The neckline overlaps the customer's own jacket at the clavicle.
  const seam=mesh(root,new T.TorusGeometry(.074,.0021,10,80),earGold,0,-.164,-.008);
  seam.rotation.x=Math.PI/2;seam.scale.y=.96;
@@ -311,7 +322,7 @@ function silk(T){
   g.stroke()
  }
  strandTexture=new T.CanvasTexture(c);strandTexture.wrapS=strandTexture.wrapT=T.RepeatWrapping;
- strandTexture.anisotropy=4;return strandTexture
+ strandTexture.anisotropy=8;return strandTexture
 }
 
 // A continuous cylindrical colour map follows locks around both temples.
@@ -443,11 +454,14 @@ function makeSculpture(){
  const {renderer,scene}=shopRoom;
  const camera=new T.PerspectiveCamera(22,1,.016,30),screen=camera.clone();
  const ray=new T.Raycaster(),v=new T.Vector2();
- const rim=new T.DirectionalLight(0xffedd6,1.45);
+ const rim=new T.DirectionalLight(0xffedd6,1.35);
  rim.position.set(1.1,2,-2);scene.add(rim);
+ const fill=new T.DirectionalLight(0xfff5ec,.52);
+ fill.position.set(-1.3,.65,2.2);scene.add(fill);
  const focus=new T.Vector3();
- const texture=source=>{
+ const texture=(source,srgb=true)=>{
   const t=new T.CanvasTexture(source);
+  if(srgb)t.colorSpace=T.SRGBColorSpace;
   t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=false;return t;
  };
  const original=texture(document.createElement('canvas'));
@@ -459,59 +473,88 @@ function makeSculpture(){
   }
   actor.dress(on);uniforms.skin.value=on?original:pigment;uniforms.bare.value=+on;
  }
- const pigment=texture(art),guide=texture($('#guide'));
+ const pigment=texture(art),guide=texture($('#guide'),false);
  const polish=new T.DataTexture(new Uint8Array(coatings.buffer),S,S,renderer.capabilities.isWebGL2?T.RGFormat:T.LuminanceAlphaFormat);
  polish.magFilter=polish.minFilter=T.LinearFilter;
  polish.needsUpdate=true;
  const uniforms={scan:{value:0},shut:{value:texture(pictures.defneLid)},blink:{value:0},eyes:{value:[new T.Vector3(),new T.Vector3()]},complexion:{value:new T.Color()},bare:{value:0},tone:{value:1},coating:{value:polish},skin:{value:pigment},target:{value:guide},guiding:{value:0}};
- const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
-  vertexShader:`varying vec3 worldNormal;varying vec3 shape;attribute vec3 color;varying float ao;varying vec2 st;varying vec3 n0;varying vec3 n1;
-   void main(){worldNormal=mat3(modelMatrix)*normal;shape=position;ao=color.r;st=uv1;n0=normal;n1=normalMatrix*normal;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform float scan;uniform sampler2D shut;uniform float blink;uniform vec3 eyes[2];uniform vec3 complexion;
-   varying vec3 worldNormal;varying vec3 shape;varying float ao;uniform float bare;uniform float tone;uniform sampler2D coating;uniform sampler2D skin;uniform sampler2D target;uniform float guiding;
-   varying vec2 st;varying vec3 n0;varying vec3 n1;
-   void main(){
-    vec3 color=texture2D(skin,st).rgb;
-    if(blink>.001){
-     vec3 e=st.x<.5?eyes[0]:eyes[1];
-     vec2 eye=(vec2(st.x,1.-st.y)*1254.-e.xy)/e.z;
-     float area=1.-smoothstep(.77,1.23,length(eye/vec2(3.4,1.88)));
-     float veil=1.-smoothstep(blink*3.6-2.,blink*3.6-1.2,eye.y);
-     color=mix(color,texture2D(shut,st).rgb,area*veil*smoothstep(0.,.56,blink));
-    }
-    float noise=fract(52.982*fract(dot(floor(st*1254.),vec2(.06711056,.00583715))))-.5;
-    color+=noise*.024;
-    vec3 light=normalize(vec3(.48,.54,1.));
-    vec3 normalEye=normalize(n1),nw=normalize(worldNormal);
-    float angle=dot(light,nw),fill=dot(normalize(vec3(-.65,.2,1.)),nw);
-    // Evaluate in head space so rotating the camera never moves the blend.
-    float radius=length((shape.xy+vec2(0.,.014))/vec2(.084,.112));
-    float mask=(1.-smoothstep(.71,1.,radius))*smoothstep(.021,.066,shape.z)
-               *smoothstep(-.109,-.078,shape.y)*smoothstep(0.,1.,ao);
-    float coverage=mix(smoothstep(.48,.77,ao),mask,scan);
-    color=mix(complexion,color,coverage);
-    float scatter=clamp(.82+.17*angle+.067*fill,.72,1.09);
-    float occlude=1.-.13*smoothstep(.068,.092,shape.y)-.10*smoothstep(.066,.089,abs(shape.x));
-    float sheen=pow(max(0.,dot(normalEye,normalize(vec3(.24,.32,1.)))),28.);
-    color*=tone*scatter*mix(.46*ao+.54,1.,scan)*occlude;
-    color+=vec3(.044,.037,.033)*sheen+vec3(.032,.014,.006)*pow(1.-abs(normalEye.z),3.);
-    vec4 layer=texture2D(coating,vec2(st.x,1.-st.y));
-    if(bare<.5&&layer.r>.004){
-     vec3 n=normalize(n1),nBase=normalize(n0),halfway=normalize(light+vec3(0.,0.,1.));
-     float grain=fract(52.982*fract(dot(floor(st*1254.),vec2(.06711056,.00583715))));
-     float tilt=min(1.,length(n-nBase)*5.);
-     float hot=pow(max(0.,dot(n,halfway)),35.);
-     float cold=pow(max(0.,dot(nBase,halfway)),35.);
-     float gleam=(hot-cold*.52)*tilt*(.17+grain*.14)*layer.r;
-     float twinkle=pow(max(0.,cos(grain*219.+dot(n,vec3(38.,-29.,15.)))),22.);
-     gleam+=tilt*layer.${renderer.capabilities.isWebGL2?"g":"a"}*twinkle*step(.83,grain)*.54;
-     color+=vec3(1.,.95,.86)*gleam*coverage;
-    }
-    if(guiding>.5){vec4 h=texture2D(target,st);color=mix(color,h.rgb,h.a*coverage);}
-    gl_FragColor=vec4(color,1.);
-   }`
- });
+ const material=new T.MeshStandardMaterial({color:0xffffff,roughness:SKIN_ROUGHNESS,metalness:0,side:T.DoubleSide});
+ material.uniforms=uniforms;
+ material.customProgramCacheKey=()=>'maison-head-pbr';
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,uniforms);
+  shader.vertexShader=`
+   #ifndef USE_UV1
+   attribute vec2 uv1;
+   #endif
+   #ifndef USE_COLOR
+   attribute vec3 color;
+   #endif
+   varying vec3 vHeadPos;
+   varying vec3 vHeadNorm;
+   varying float vFaceAo;
+   varying vec2 vFaceUv;
+  `+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vHeadPos=position;
+   vHeadNorm=normal;
+   vFaceAo=color.r;
+   vFaceUv=uv1;
+  `);
+  shader.fragmentShader=`
+   uniform float scan;uniform sampler2D shut;uniform float blink;uniform vec3 eyes[2];uniform vec3 complexion;
+   uniform float bare;uniform float tone;uniform sampler2D coating;uniform sampler2D skin;uniform sampler2D target;uniform float guiding;
+   varying vec3 vHeadPos;varying vec3 vHeadNorm;varying float vFaceAo;varying vec2 vFaceUv;
+  `+shader.fragmentShader
+  .replace('#include <map_fragment>',`
+   #include <map_fragment>
+   vec3 faceTex=texture2D(skin,vFaceUv).rgb;
+   if(blink>.001){
+    vec3 e=vFaceUv.x<.5?eyes[0]:eyes[1];
+    vec2 eye=(vec2(vFaceUv.x,1.-vFaceUv.y)*1254.-e.xy)/e.z;
+    float area=1.-smoothstep(.77,1.23,length(eye/vec2(3.4,1.88)));
+    float veil=1.-smoothstep(blink*3.6-2.,blink*3.6-1.2,eye.y);
+    faceTex=mix(faceTex,texture2D(shut,vFaceUv).rgb,area*veil*smoothstep(0.,.56,blink));
+   }
+   float faceNoise=fract(52.982*fract(dot(floor(vFaceUv*1254.),vec2(.06711056,.00583715))))-.5;
+   faceTex=max(vec3(0.),faceTex+faceNoise*.011);
+   // Evaluate in head space so rotating the camera never moves the blend; fade the lower edge smoothly into the neck.
+   float faceRad=length((vHeadPos.xy+vec2(0.,.014))/vec2(.084,.112));
+   float jawFade=smoothstep(-.106,-.068,vHeadPos.y);
+   float scanMask=(1.-smoothstep(.68,.98,faceRad))*smoothstep(.018,.064,vHeadPos.z)
+                  *jawFade*smoothstep(0.,1.,vFaceAo);
+   float fallbackMask=smoothstep(.48,.77,vFaceAo)*smoothstep(-.128,-.086,vHeadPos.y);
+   float faceCoverage=mix(fallbackMask,scanMask,scan);
+   vec3 skinCol=mix(complexion,faceTex,faceCoverage)*tone;
+   diffuseColor.rgb=skinCol*mix(.56*vFaceAo+.44,1.,scan);
+   vec4 coatLayer=texture2D(coating,vec2(vFaceUv.x,1.-vFaceUv.y));
+  `)
+  .replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   if(bare<.5&&coatLayer.r>.004){
+    roughnessFactor=mix(roughnessFactor,.24,clamp(coatLayer.r*faceCoverage,0.,1.));
+   }
+  `)
+  .replace('#include <lights_fragment_end>',`
+   #include <lights_fragment_end>
+   if(bare<.5&&coatLayer.r>.004){
+    vec3 nEye=normalize(normal),nBase=normalize(vHeadNorm);
+    vec3 keyDir=normalize(vec3(.48,.54,1.)),halfway=normalize(keyDir+vec3(0.,0.,1.));
+    float grain=fract(52.982*fract(dot(floor(vFaceUv*1254.),vec2(.06711056,.00583715))));
+    float tilt=min(1.,length(nEye-nBase)*5.);
+    float hot=pow(max(0.,dot(nEye,halfway)),35.);
+    float cold=pow(max(0.,dot(nBase,halfway)),35.);
+    float gleam=(hot-cold*.52)*tilt*(.14+grain*.12)*coatLayer.r;
+    float twinkle=pow(max(0.,cos(grain*219.+dot(nEye,vec3(38.,-29.,15.)))),22.);
+    gleam+=tilt*coatLayer.${renderer.capabilities.isWebGL2?"g":"a"}*twinkle*step(.83,grain)*.48;
+    reflectedLight.directSpecular+=vec3(1.,.94,.84)*gleam*faceCoverage;
+   }
+  `)
+  .replace('#include <dithering_fragment>',`
+   if(guiding>.5){vec4 h=texture2D(target,vFaceUv);gl_FragColor.rgb=mix(gl_FragColor.rgb,h.rgb,h.a*faceCoverage);}
+   #include <dithering_fragment>
+  `);
+ };
  let parked=false,actor=null,model=null,last='',projection=null,viewKey='',tool=null,toolKey='',rendering=false;
  const distance=.91,eye=new T.Vector3(),rotation=new T.Euler();
  const toolPivot=new T.Group();scene.add(toolPivot);toolPivot.visible=false;
@@ -528,6 +571,7 @@ function makeSculpture(){
   actor=studioPerson(T,socket,person,material);model=actor.model;last=k;viewKey='';
   uniforms.scan.value=+!!model.geometry.userData.head;
   uniforms.tone.value=1+(person.features?.skin||0)*.095;
+  renderer.shadowMap.needsUpdate=true;
   pigment.needsUpdate=true
  }
  function orient(){

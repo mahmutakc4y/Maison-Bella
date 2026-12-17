@@ -1093,13 +1093,16 @@ export function avatarPanel(){
    return '<button data-field="'+key+'" value="'+value+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(value===save.avatar[key])+'"'+swatch+'>'+(swatch?'':name)+'</button>'
   }).join('')+'</fieldset>'
  ).join('');
- modal('<section id="avatarEditor"><h2>Avatar Özelleştirme</h2><div><canvas width="480" height="480" aria-label="Avatar önizlemesi"></canvas><section>'+fields+'</section></div><button class="primary" id="avatarDone">Salona dön</button></section>');
- const paint=()=>shopRoom.previewAvatar($('#avatarEditor canvas'));
+ $('article').innerHTML='<section id="avatarEditor"><h2>Avatar Özelleştirme</h2><p class="avatarHint">Avatarın etrafında döndürmek için sürükle</p><section>'+fields+'</section><button class="primary" id="avatarDone">Salona dön</button></section>';
+ if(dialog.open)dialog.close();
+ dialog.show();dialog.scrollTop=0;
+ const paint=()=>shopRoom.refreshAvatar();
  for(const button of $$('#avatarEditor [data-field]'))button.onclick=()=>{
   save.avatar[button.dataset.field]=button.value;
   for(const choice of button.parentNode.querySelectorAll('button'))choice.setAttribute('aria-pressed',choice===button);
   persist();paint()
  };
+ dialog.addEventListener('close',()=>shopRoom.closeMirrorMode(),{once:true});
  $('#avatarDone').onclick=()=>dialog.close();
  paint()
 }

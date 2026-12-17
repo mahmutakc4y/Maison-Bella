@@ -589,20 +589,20 @@ body[data-ready] #loading{display:none}
  #service button{font-size:11px;padding:6px}
  #service button.serviceColor{width:26px;height:26px}
 }
-dialog:has(#avatarEditor){width:min(710px,95vw);padding:22px}
-#avatarEditor>div{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
-#avatarEditor canvas{width:100%;border-radius:50% 50% 18px 18px;background:radial-gradient(#ffe5cf,#b17c72);border:2px solid var(--gold)}
+dialog:has(#avatarEditor){position:fixed;inset:50% 24px auto auto;margin:0;transform:translateY(-50%);width:min(360px,92vw);max-height:84dvh;padding:22px;z-index:20}
+#avatarEditor .avatarHint{margin:-8px 0 12px;font-size:12px;color:var(--muted)}
 #avatarEditor fieldset{padding:0;border:0;margin:0 0 10px}
 #avatarEditor legend{color:var(--gold);font-size:13px;margin-bottom:4px}
 #avatarEditor fieldset button{display:inline-flex;background:#ffffff15;border-radius:18px;padding:5px 10px;font-size:13px;margin:2px 5px 2px 0;vertical-align:middle}
 #avatarEditor button[style]{width:30px;height:30px;border:1px solid #ffffff50}
 #avatarEditor button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:1px}
-#avatarDone{margin:12px auto 0}
-@media(max-width:640px){
- #avatarEditor>div{grid-template-columns:1fr;gap:10px}
- #avatarEditor canvas{width:min(46vw,24dvh);margin:auto}
- #avatarEditor h2{font-size:25px}
+#avatarDone{margin:12px auto 0;width:100%;justify-content:center}
+@media(max-width:900px){
+ dialog:has(#avatarEditor){inset:auto 12px 12px 12px;transform:none;width:auto;max-height:46dvh;padding:16px}
+ #avatarEditor h2{font-size:22px;margin-bottom:10px}
  #avatarEditor{text-align:center}
+}
+@media(max-width:640px){
  .dayGuests{flex-wrap:wrap}
 }
 /* Salon shop, scoped to the shared dialog only while the shop is open. */

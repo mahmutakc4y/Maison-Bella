@@ -435,6 +435,19 @@ const visit=(()=>{
    features.hair=0;
    return {request,commission:commissions[number],name:faces[guest].name,seed,theme:request[1],features,legacy:false}
   }
+  // Pick by appointment identity so moving a slot or reopening a receipt keeps its brief.
+  if(!legacySix){
+   const special=(title,note,tasks,bonus,thought,name)=>({
+    request:[guest,title,'“'+note+'”',tasks],commission:bonus,thought,
+    name:name||guestName(i),gender:name?'male':'female',seed,theme:title,features,legacy:false
+   });
+   switch(i%20){
+    case 5:return special('Trol · Disko 1985','Mor far, pembe yanaklar ve yıldızlar! Disko topuyla yarışacağım.',[[4,9],[1,7],[16,1],[8,9]],[16,1],'Pistin en parlak şeyi ben olmalıyım!');
+    case 13:return special('Trol · Palyaço','Kırmızı dudaklar, karpuz yanaklar ve grafik eyeliner istiyorum.',[[8,3],[1,4],[5,6]],[5,2],'Şimdi bir de kırmızı burnumu takarsam tamamdır!');
+    case 7:case 18:return special('Rock konseri','Mikrofon başında gözlerim öne çıksın. Dumanlı far, siyah eyeliner ve gümüş ışıltı lütfen.',[[4,5],[5,6],[3,10]],[4,1],'Son sıradan bile bakışlarım belli olsun!',i%20===7?'Aras':'Bora');
+    case 10:case 16:return special('Kamera karşısında','Çekimden önce biraz bakım iyi gelir. Göz altlarımı kapatıp kaşlarımı belirginleştirelim.',[[12,colors[12]],[7,browTone],[0,baseTone]],[0,1],'Nemlendiriciyle başlasak mı? Kamerada doğal görünmek istiyorum.',i%20===10?'Emir':'Can');
+   }
+  }
   const event=rand(group.events.length);
   return {request:[guest,group.events[event],'“'+group.notes[event]+'”',ids.map(id=>[id,colors[id]])],commission,name:guestName(i),seed,theme,features,legacy:false}
  }

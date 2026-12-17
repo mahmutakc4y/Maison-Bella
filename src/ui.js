@@ -410,7 +410,7 @@ function visitor(n=jobNumber(),day=currentDay()){
  }
  return visitCache.get(key)
 }
-function customerData(person){return {...faces[person.request[0]],name:person.name}}
+function customerData(person){return {...faces[person.request[0]],name:person.name,gender:person.gender}}
 function pastGuest(e){return visitor(e.job??e.round%requests.length,Math.floor(e.round/4))}
 function lookSteps(){
  const {k,finish}=commission();
@@ -1088,6 +1088,7 @@ function greetClientThought(){
   showClientThought('hint',pickThought(clientThoughts.freestyle),{force:true});
   return;
  }
+ if(visitor().thought)return showClientThought('hint',visitor().thought,{force:true});
  const tasks=goal();
  const pending=tasks.filter(([k,c])=>!done(evaluate(k,c)));
  const sample=(pending.length?pending:tasks)[Math.floor(Math.random()*(pending.length||tasks.length))];

@@ -12,7 +12,7 @@ import {
 } from './player.js';
 import {
  face, style, jewel, clip, jewels, layers, masks, native, frame, raw,
- eyesClosed, preview, splitAt, asHex, sampling, sprayDot
+ eyesClosed, preview, splitAt, asHex, sampling, sprayDot, makeupUV, surface, path
 } from './paint.js';
 import { active, toast, toolsUI, tipParams, visitor } from './ui.js';
 import {
@@ -31,7 +31,7 @@ function sampleComplexion(T){
  return new T.Color(asHex(sum.map(x=>x/n)))
 }
 function faceMuscles(T,mesh,profile,uniforms){
- const geo=mesh.geometry,pos=geo.attributes.position,uv=geo.attributes.uv;
+ const geo=mesh.geometry,pos=geo.attributes.position,uv=geo.attributes.uv1;
  const rest=pos.array.slice(),act=new Float32Array(pos.count*7);
  const bell=(x,y)=>Math.exp(-x*x-y*y);
  const iris=irises[face.key],lip=face.lip,seed=profile.seed||faces.indexOf(face)*153;
@@ -110,6 +110,64 @@ function sculptIdentity(g,f){
  }
  g.computeVertexNormals();return g
 }
+const headSources=new Map();
+function loadHeads(T){
+ if(!T.GLTFLoader)return;
+ const loader=new T.GLTFLoader();
+ for(const gender of ['female','male']){
+  loader.loadAsync('assets/models/heads/head_'+gender+'.glb').then(({scene})=>{
+   let source;
+   scene.traverse(o=>{
+    if(o.isMesh&&o.geometry.index&&o.geometry.attributes.uv&&!source)source=o;
+   });
+   if(!source)throw Error('UV haritalı kafa bulunamadı');
+   headSources.set(gender,source.geometry);
+   source.material.map?.dispose();source.material.dispose();
+   if(face&&sculpture&&(faceProfile().gender||'female')===gender&&!current&&$('#shop').hidden)sculpture.paint();
+  }).catch(err=>console.warn('Portre yüzü kullanılacak',gender,err));
+ }
+}
+
+// The two bundled scans use different units. Keep their original UVs and add
+// an independent makeup channel, shared by the shader, raycaster and cursor.
+function fittedHead(T,source,gender){
+ const male=gender==='male',g=source.clone(),src=g.attributes.position;
+ const pos=new T.BufferAttribute(new Float32Array(src.count*3),3);
+ const matte=surface();
+ path(matte,face.face,23);
+ const alpha=matte.getImageData(0,0,S,S).data;
+ matte.canvas.width=0;
+ const uv=[],colors=[],tri=[],scale=male?.052:.99;
+ for(let i=0;i<src.count;i++){
+  const x=(src.getX(i)+(male?.073:.003))*scale;
+  const y=(src.getY(i)-(male?1.665:.035))*scale;
+  const neck=clamp((-y-.073)/.058);
+  const z=Math.max(src.getZ(i)*scale+(male?-.022:.006),-.18+.12*neck);
+  // Blend the nape into the salon neck earlier than the projecting chin.
+  const rear=clamp((.04-z)/.08);
+  const taper=clamp((-y-.108+.056*rear)/(.03+.017*rear));
+  const fit=1-taper*clamp(1-.041/Math.max(.001,Math.hypot(x,z+.009)));
+  pos.setXYZ(i,x*fit,y,(z+.009)*fit-.009);
+  const [u,v]=makeupUV(x,y,male);
+  uv.push(u,v);
+  const coverage=alpha[4*(Math.floor((1-v)*S)*S+Math.floor(u*S))+3]||0;
+  const shade=.45+.55*clamp((coverage-105)/150)*clamp((z-.019)/.06)*clamp((y+.126)/.031)*clamp((.096-y)/.031);
+  colors.push(shade,shade,shade);
+ }
+ // Remove the bust below the collar. The salon provides the neck and outfit.
+ const indices=g.index.array;
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i],b=indices[i+1],c=indices[i+2];
+  if(Math.min(pos.getY(a),pos.getY(b),pos.getY(c))>-.14)tri.push(a,b,c);
+ }
+ if(!tri.length)throw Error('Geçersiz kafa ölçeği');
+ g.setIndex(tri);g.setAttribute('position',pos);
+ g.setAttribute('uv1',new T.Float32BufferAttribute(uv,2));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ g.computeBoundingBox();g.computeBoundingSphere();g.userData.head=gender;
+ return g;
+}
+
 function studioPerson(T,scene,person,material){
  const index=baseIndex(faces.indexOf(face)),features=person.features||{},root=new T.Group();
  scene.add(root);
@@ -122,13 +180,20 @@ function studioPerson(T,scene,person,material){
  }
  function oval(p,x,y,z,a,b,c,m){const o=mesh(p,new T.SphereGeometry(1,32,24),m,x,y,z);o.scale.set(a,b,c);return o}
  const head=group(root);
- const geometry=refinePortrait(T,sculptIdentity(guestSurface(T,face.key),features));
+ const gender=person.gender||'female',source=headSources.get(gender);
+ let geometry;
+ if(source)try{geometry=fittedHead(T,source,gender)}
+ catch(err){headSources.delete(gender);console.warn('Kafa uyarlanamadı',err)}
+ if(!geometry){
+  geometry=refinePortrait(T,sculptIdentity(guestSurface(T,face.key),features));
+  geometry.setAttribute('uv1',geometry.attributes.uv);
+ }
  const model=mesh(head,geometry,material);
  const skinMat=new T.MeshStandardMaterial({color:skin,roughness:.82});
  const neckMat=new T.MeshStandardMaterial({color:skin.clone().multiplyScalar(.93),roughness:.88,vertexColors:true});
  const earGold=new T.MeshStandardMaterial({color:0xd4a764,metalness:.35,roughness:.24});
  const jewels=group(head),clips=group(head);
- for(const s of [-1,1]){
+ if(!geometry.userData.head)for(const s of [-1,1]){
   oval(head,s*.081,-.023,-.002,.012,.029,.014,skinMat);
   const earPath=new T.CatmullRomCurve3([[.079,-.009,.007],[.088,.005,.001],[.094,-.002,-.006],[.094,-.022,-.005],[.088,-.043,.003],[.083,-.042,.01]].map(([x,y,z])=>new T.Vector3(s*x,y,z)));
   mesh(head,new T.TubeGeometry(earPath,38,.0035,9,false),skinMat);
@@ -312,7 +377,7 @@ function hairCanvas(T,materials,head){
 // Cache a screen-space grid for the current angle. Both picking and the brush
 // outline use the triangles and perspective correction used by the renderer.
 function projectSurface(T,model,camera){
- const geo=model.geometry,{position,uv}=geo.attributes,tri=geo.index.array;
+ const geo=model.geometry,{position,uv1:uv}=geo.attributes,tri=geo.index.array;
  
  const mat=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(model.matrixWorld);
  const w=new T.Vector4(),count=position.count;
@@ -355,6 +420,7 @@ function projectSurface(T,model,camera){
  for(let i=0;i<count;i++){U.push(uv.getX(i)*S);V.push((1-uv.getY(i))*S)}
  for(let i=0;i<endpoints;i+=3){
   const a=tri[i],b=tri[i+1],c=tri[i+2];
+  if(geo.userData.head&&(position.getZ(a)<.015||geo.attributes.color.getX(a)<.49))continue;
   const l=Math.floor(Math.min(U[a],U[b],U[c])/step),r=Math.floor(Math.max(U[a],U[b],U[c])/step);
   const t=Math.floor(Math.min(V[a],V[b],V[c])/step),d=Math.floor(Math.max(V[a],V[b],V[c])/step);
   for(let row=t;row<=d;row++)for(let col=l;col<=r;col++)charts[row*width+col]?.push(i)
@@ -401,12 +467,12 @@ function makeSculpture(){
  const polish=new T.DataTexture(new Uint8Array(coatings.buffer),S,S,renderer.capabilities.isWebGL2?T.RGFormat:T.LuminanceAlphaFormat);
  polish.magFilter=polish.minFilter=T.LinearFilter;
  polish.needsUpdate=true;
- const uniforms={shut:{value:texture(pictures.defneLid)},blink:{value:0},eyes:{value:[new T.Vector3(),new T.Vector3()]},complexion:{value:new T.Color()},bare:{value:0},tone:{value:1},coating:{value:polish},skin:{value:pigment},target:{value:guide},guiding:{value:0}};
+ const uniforms={scan:{value:0},shut:{value:texture(pictures.defneLid)},blink:{value:0},eyes:{value:[new T.Vector3(),new T.Vector3()]},complexion:{value:new T.Color()},bare:{value:0},tone:{value:1},coating:{value:polish},skin:{value:pigment},target:{value:guide},guiding:{value:0}};
  const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
   vertexShader:`varying vec3 worldNormal;varying vec3 shape;attribute vec3 color;varying float ao;varying vec2 st;varying vec3 n0;varying vec3 n1;
-   void main(){worldNormal=mat3(modelMatrix)*normal;shape=position;ao=color.r;st=uv;n0=normal;n1=normalMatrix*normal;
+   void main(){worldNormal=mat3(modelMatrix)*normal;shape=position;ao=color.r;st=uv1;n0=normal;n1=normalMatrix*normal;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform sampler2D shut;uniform float blink;uniform vec3 eyes[2];uniform vec3 complexion;
+  fragmentShader:`uniform float scan;uniform sampler2D shut;uniform float blink;uniform vec3 eyes[2];uniform vec3 complexion;
    varying vec3 worldNormal;varying vec3 shape;varying float ao;uniform float bare;uniform float tone;uniform sampler2D coating;uniform sampler2D skin;uniform sampler2D target;uniform float guiding;
    varying vec2 st;varying vec3 n0;varying vec3 n1;
    void main(){
@@ -420,14 +486,14 @@ function makeSculpture(){
     }
     float noise=fract(52.982*fract(dot(floor(st*1254.),vec2(.06711056,.00583715))))-.5;
     color+=noise*.024;
-    vec3 light=normalize(vec3(.37,.56,1.));
+    vec3 light=normalize(vec3(.48,.54,1.));
     vec3 normalEye=normalize(n1),nw=normalize(worldNormal);
     float angle=dot(light,nw),fill=dot(normalize(vec3(-.65,.2,1.)),nw);
-    color=mix(complexion,color,smoothstep(.48,.77,ao));
+    color=mix(complexion,color,smoothstep(.48,mix(.77,.98,scan),ao));
     float scatter=clamp(.82+.17*angle+.067*fill,.72,1.09);
     float occlude=1.-.13*smoothstep(.068,.092,shape.y)-.10*smoothstep(.066,.089,abs(shape.x));
     float sheen=pow(max(0.,dot(normalEye,normalize(vec3(.24,.32,1.)))),28.);
-    color*=tone*scatter*(.46*ao+.54)*occlude;
+    color*=tone*scatter*mix(.46*ao+.54,.87+.13*ao,scan)*occlude;
     color+=vec3(.044,.037,.033)*sheen+vec3(.032,.014,.006)*pow(1.-abs(normalEye.z),3.);
     vec4 layer=texture2D(coating,vec2(st.x,1.-st.y));
     if(bare<.5&&layer.r>.004){
@@ -446,7 +512,7 @@ function makeSculpture(){
    }`
  });
  let parked=false,actor=null,model=null,last='',projection=null,viewKey='',tool=null,toolKey='',rendering=false;
- const distance=.96,eye=new T.Vector3(),rotation=new T.Euler();
+ const distance=.91,eye=new T.Vector3(),rotation=new T.Euler();
  const toolPivot=new T.Group();scene.add(toolPivot);toolPivot.visible=false;
  function projected(){
   const next=last+'/'+viewAngles.yaw+'/'+viewAngles.pitch;
@@ -454,11 +520,12 @@ function makeSculpture(){
   return projection
  }
  function select(f){
-  const person=faceProfile(),k=f.key+'-'+person.seed;
+  const person=faceProfile(),k=[f.key,person.seed,person.gender,headSources.has(person.gender||'female')].join('-');
   if(k===last){if(!actor.root.parent.visible)actor.root.parent.visible=true;return}
   if(actor)actor.dispose();
   const socket=shopRoom.seat(faces.indexOf(f),person);
   actor=studioPerson(T,socket,person,material);model=actor.model;last=k;viewKey='';
+  uniforms.scan.value=+!!model.geometry.userData.head;
   uniforms.tone.value=1+(person.features?.skin||0)*.095;
   pigment.needsUpdate=true
  }
@@ -468,7 +535,7 @@ function makeSculpture(){
   const dx=(S/2-mid)*m,dy=(irises[face.key][0][1]-S/2)*m;
   const yaw=viewAngles.yaw*Math.PI/180,pitch=viewAngles.pitch*Math.PI/180;
   rotation.set(-pitch,-yaw,0,'YXZ');
-  eye.set(dx,dy,distance).applyEuler(rotation);
+  eye.set(dx,dy,distance+(model.geometry.userData.head?.024*Math.abs(Math.sin(yaw)):0)).applyEuler(rotation);
   actor.root.getWorldPosition(focus);camera.position.copy(eye).add(focus);camera.rotation.copy(rotation);
   camera.fov=Math.atan(m*S*.5/(distance-.08))*360/Math.PI;
   camera.updateProjectionMatrix();camera.updateMatrixWorld();model.updateWorldMatrix(true,false);
@@ -540,9 +607,10 @@ function makeSculpture(){
  }
  function rayHit(x,y){
   const h=intersect(x,y);
-  return h?[Math.round(h.uv.x*S),Math.round((1-h.uv.y)*S)]:null
+  if(!h||(model.geometry.userData.head&&model.worldToLocal(h.point).z<.015))return null;
+  return [Math.round(h.uv1.x*S),Math.round((1-h.uv1.y)*S)]
  }
- function hit(x,y){if(activeFace&&neutral())display();return model?projected().hit(x,y):null}
+ function hit(x,y){if(activeFace&&neutral())display();return model?(model.geometry.userData.head?rayHit(x,y):projected().hit(x,y)):null}
  function project(u,v){return model?projected().project(u,v):[u,v]}
  let prevHair='',lastHair;
  function hairPoint(x,y){
@@ -618,7 +686,7 @@ function initSculpture(){
  try{
   $('#shop').hidden=false;
   setShopRoom(makeRoom($('#world')));
-  sculpture=makeSculpture();setStation(makeStation(window.THREE,shopRoom))
+  sculpture=makeSculpture();setStation(makeStation(window.THREE,shopRoom));loadHeads(window.THREE)
  }
  catch(e){console.warn('WebGL yüz görünümü kullanılamıyor',e);$('#orbit').classList.add('no3d');return}
  $('#turnLeft').onclick=()=>turnFace(viewAngles.yaw-8,viewAngles.pitch);

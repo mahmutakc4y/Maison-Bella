@@ -542,7 +542,7 @@ function makeStation(T,world){
   if(preview)toggleCompare();hideCursor();hideGuide();
   if(!arrival)turnFace(0,0);
   frame.visible=false;
-  if(held!=null)cells[held].item.visible=true;
+  if(cells[held])cells[held].item.visible=true;
   if(arrival){mix=1;state('tray');sculpture.display();return}
   state('moving');motion(430,f=>mix=smooth(f),()=>state('tray'))
  }
@@ -961,6 +961,7 @@ function salonHair(T,head,index,base,{group,mesh,oval,profile,studio=false}){
   }
  });
  function style(k){
+  if(profile?.gender==='male'){up.visible=false;down.visible=!!k;return}
   up.visible=[1,4].includes(index)?!k:!!k;
   down.visible=!up.visible
  }

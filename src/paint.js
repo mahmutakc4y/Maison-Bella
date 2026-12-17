@@ -120,6 +120,23 @@ function mixPanel(state){
 // the screen camera sees the same projection through the actual stage viewport.
 
 // The portrait, brush history and masks share a 1254 × 1254 coordinate plane.
+// Register the portrait canvas to eye, nose and mouth rows in head-local metres.
+export function makeupUV(x,y,male){
+ const [left,right]=face.eye;
+ const eyeX=e=>(e[0]+e[6])*.5;
+ const eyes=(eyeX(left)+eyeX(right))*.5;
+ const eyeY=(left[1]+right[1]+left[7]+right[7])*.25-8;
+ const nose=male?.036:.033,mouth=male?.063:.062;
+ const vertical=-y;
+ const mix=(a,b,t)=>a+(b-a)*t;
+ const scale=(eyeX(right)-eyeX(left))/(male?.066:.064);
+ const v=vertical<0?eyeY+vertical*scale:
+  vertical<nose?mix(eyeY,face.nose[1],vertical/nose):
+  vertical<mouth?mix(face.nose[1],face.lip[1],(vertical-nose)/(mouth-nose)):
+  face.lip[1]+(vertical-mouth)*scale;
+ const center=mix(eyes,face.lip[0],clamp(vertical/mouth));
+ return [clamp((center+x*scale)/S),1-clamp(v/S)];
+}
 function surface(){
  const c=document.createElement('canvas');c.width=c.height=S;return c.getContext('2d',{willReadFrequently:true});
 }

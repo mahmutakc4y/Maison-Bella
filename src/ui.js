@@ -1,9 +1,12 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
  upgrades, hours, contracts, lightFilters, themes, costs, icons, icon,
- hardness, order, art, dialog, brief, stage, ring, opts, visitCache
+ hardness, order, art, dialog, brief, stage, ring, opts, visitCache, clientThoughts
 } from './data.js';
-import { tone, playing } from './audio.js';
+import {
+ tone, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
+ setRadioVolume, onRadioChange
+} from './audio.js';
 import { station } from './world.js';
 import { sculpture, orbitMode, isTurned, actorName, startingStyle } from './scene.js';
 import {
@@ -160,6 +163,7 @@ function clientUI(){
   photoBrief();
  }
  $('#finish').innerHTML=icon(save.mode?'download':'arrow')+(save.mode?'Görünümü kaydet':'Görünümü bitir');
+ greetClientThought();
 }
 
 function layerPanel(){
@@ -249,9 +253,11 @@ function tipPanel(){
  sliders();tipPreview()
 }
 
-function bookEntry(type,amount,rating=0,bonus=0){
+function bookEntry(type,amount,rating=0,bonus=0,payment=''){
  save.coins+=amount;
- save.ledger.unshift({type,amount,rating,bonus,round:save.round,job:jobNumber()});
+ const entry={type,amount,rating,bonus,round:save.round,job:jobNumber()};
+ if(payment)entry.payment=payment;
+ save.ledger.unshift(entry);
  save.ledger.length=Math.min(96,save.ledger.length)
 }
 function tillPanel(day=Math.floor(save.round/4)){
@@ -262,7 +268,8 @@ function tillPanel(day=Math.floor(save.round/4)){
   const info=pastGuest(e),[index,title]=info.request,client=customerData(info);
   const service=e.type==='service';
   const caption=service?client.name+' · '+title:e.type==='challenge'?'Gün sonu primi':e.type==='light'?'Salon ışığı':upgrades.find(a=>a[0]===e.type)?.[1]||'Ekipman';
-  return '<div class="row bill"><span>'+caption+(service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+'</small>':'')+'</span><b class="'+(e.amount<0?'outgoing':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
+  const payTag=e.payment==='card'?' · Kart':e.payment==='cash'?' · Nakit':'';
+  return '<div class="row bill"><span>'+caption+(service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+payTag+'</small>':'')+'</span><b class="'+(e.amount<0?'outgoing':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
  };
  modal('<h2>Kasa defteri</h2><div class="row"><b>Bakiye</b><h3 class="gold">'+save.coins.toLocaleString('tr-TR')+' ₺</h3></div>'+
  '<div class="row daybar"><button id="lastDay" aria-label="Önceki gün" '+(!day||!save.ledger.some(e=>Math.floor(e.round/4)<day)?'disabled':'')+'>'+icon('left')+'</button><b>Gün '+(day+1)+'</b><button id="laterDay" aria-label="Sonraki gün" '+(day>=Math.floor(save.round/4)?'disabled':'')+'>'+icon('right')+'</button></div>'+
@@ -308,10 +315,10 @@ function payout(index,rating=100){
  const gross=(22+count*10)*quality**1.75;
  return Math.round(gross*(1+save.rank*.15)*multiplier())+prestigeIncome(index,rating,count)
 }
-function settle(money,rating,bonus,stars){
+function settle(money,rating,bonus,stars,payment=''){
  const day=currentDay();
  if(save.ledger.some(e=>e.round===save.round&&e.type==='service'))return false;
- bookEntry('service',money,rating,bonus);save.stars+=stars;
+ bookEntry('service',money,rating,bonus,payment);save.stars+=stars;
  const record=requests[jobNumber()][1];save.records[record]=Math.max(save.records[record]||0,rating);
  if(slot()===3){
   const {offer,progress,reward}=dayScore();
@@ -970,7 +977,294 @@ function showroom(tab='tools',detail='',notice=''){
  dialog.scrollTop=offset
 }
 
+// --- 1. Dükkan Radyosu Mini Paneli ---
+let radioUnsub=null;
+function syncRadioPanel(state){
+ const panel=$('#radioPanel');
+ if(!panel)return;
+ panel.classList.toggle('playing',state.playing);
+ const titleEl=$('#radioTitle'),genreEl=$('#radioGenre'),playBtn=$('#radioPlay'),volEl=$('#radioVol'),volOut=$('#radioVolOut');
+ if(titleEl)titleEl.textContent=state.track.title;
+ if(genreEl)genreEl.textContent=state.track.genre;
+ if(playBtn){
+  playBtn.innerHTML=icon(state.playing?'pause':'play');
+  playBtn.title=state.playing?'Duraklat':'Çal';
+  playBtn.setAttribute('aria-label',playBtn.title);
+ }
+ const pct=Math.round(state.volume*100);
+ if(volEl&&document.activeElement!==volEl){
+  volEl.value=pct;
+  volEl.style.setProperty('--fill',pct+'%');
+ }
+ if(volOut)volOut.textContent='%'+pct;
+ $$('#radioList .rd-track').forEach((el,i)=>{
+  const activeTrack=i===state.trackIndex;
+  el.classList.toggle('active',activeTrack);
+  el.setAttribute('aria-current',activeTrack?'true':'false');
+ });
+}
+function radioPanel(){
+ const state=getRadioState();
+ const pct=Math.round(state.volume*100);
+ modal('<section id="radioPanel" class="'+(state.playing?'playing':'')+'" aria-label="Dükkan radyosu">'+
+  '<div class="rd-header"><div class="rd-dial"><span>FM 94.8</span><em>Salon Radyosu</em></div><div class="rd-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>'+
+  '<div class="rd-now"><small id="radioGenre">'+state.track.genre+'</small><h3 id="radioTitle">'+state.track.title+'</h3></div>'+
+  '<div class="rd-controls">'+
+   '<button id="radioPrev" class="secondary" title="Önceki parça" aria-label="Önceki parça">'+icon('prev')+'</button>'+
+   '<button id="radioPlay" class="primary" title="'+(state.playing?'Duraklat':'Çal')+'" aria-label="'+(state.playing?'Duraklat':'Çal')+'">'+icon(state.playing?'pause':'play')+'</button>'+
+   '<button id="radioNext" class="secondary" title="Sonraki parça" aria-label="Sonraki parça">'+icon('next')+'</button>'+
+  '</div>'+
+  '<label class="rd-vol" for="radioVol">'+icon('volume')+'<input id="radioVol" type="range" min="0" max="100" value="'+pct+'" aria-label="Ses seviyesi" style="--fill:'+pct+'%"><output id="radioVolOut">%'+pct+'</output></label>'+
+  '<div class="rd-list-head"><span>Çalma listesi</span><small>'+state.tracks.length+' parça</small></div>'+
+  '<div id="radioList" role="list">'+state.tracks.map((t,i)=>
+   '<button class="rd-track'+(i===state.trackIndex?' active':'')+'" data-track="'+i+'" role="listitem">'+
+    '<span class="rd-num">'+(i+1)+'</span>'+
+    '<span class="rd-name">'+t.title+'</span>'+
+    '<em class="rd-genre">'+t.genre+'</em>'+
+   '</button>'
+  ).join('')+'</div>'+
+ '</section>');
+ $('#radioPlay').onclick=()=>toggleRadio();
+ $('#radioPrev').onclick=()=>prevTrack();
+ $('#radioNext').onclick=()=>nextTrack();
+ $('#radioVol').oninput=e=>{
+  const v=+e.target.value;
+  e.target.style.setProperty('--fill',v+'%');
+  $('#radioVolOut').textContent='%'+v;
+  setRadioVolume(v/100);
+ };
+ $$('#radioList .rd-track').forEach(el=>el.onclick=()=>selectTrack(+el.dataset.track,true));
+ if(radioUnsub){radioUnsub();radioUnsub=null}
+ radioUnsub=onRadioChange(syncRadioPanel);
+ dialog.addEventListener('close',()=>{if(radioUnsub){radioUnsub();radioUnsub=null}},{once:true});
+}
+
+// --- 2. Müşteri Düşünce Kutusu (Thought Bubble) ---
+let lastThought='',lastThoughtAt=0,thoughtPopTimer=0;
+function ensureThoughtBubble(){
+ let el=$('#thoughtBubble');
+ if(!el){
+  const mainEl=$('main');
+  if(!mainEl)return null;
+  el=document.createElement('aside');
+  el.id='thoughtBubble';
+  el.setAttribute('aria-live','polite');
+  el.innerHTML='<span class="tb-badge" aria-hidden="true"></span><div class="tb-body"><small class="tb-who"></small><p class="tb-text"></p></div>';
+  mainEl.appendChild(el);
+ }
+ return el;
+}
+function pickThought(list,vars={}){
+ if(!list||!list.length)return '';
+ const pool=list.length>1?list.filter(s=>s!==lastThought):list;
+ let msg=pool[Math.floor(Math.random()*pool.length)]||list[0];
+ for(const [k,v] of Object.entries(vars))msg=msg.replaceAll('{'+k+'}',v);
+ return msg;
+}
+function showClientThought(mood,text,{force=false}={}){
+ const el=ensureThoughtBubble();
+ if(!el||!text)return;
+ const now=performance.now();
+ const moodChanged=el.dataset.mood&&el.dataset.mood!==(mood||'hint');
+ if(!force&&!moodChanged&&now-lastThoughtAt<3200)return;
+ lastThoughtAt=now;
+ lastThought=text;
+ el.dataset.mood=mood||'hint';
+ el.querySelector('.tb-who').textContent=actorName();
+ el.querySelector('.tb-text').textContent=text;
+ el.querySelector('.tb-badge').innerHTML=icon(mood==='happy'?'spark':mood==='warn'?'help':'book');
+ el.hidden=false;
+ el.classList.remove('pop');
+ void el.offsetWidth;
+ el.classList.add('pop');
+ clearTimeout(thoughtPopTimer);
+ thoughtPopTimer=setTimeout(()=>el.classList.remove('pop'),520);
+}
+function greetClientThought(){
+ if(save.mode){
+  showClientThought('hint',pickThought(clientThoughts.freestyle),{force:true});
+  return;
+ }
+ const tasks=goal();
+ const pending=tasks.filter(([k,c])=>!done(evaluate(k,c)));
+ const sample=(pending.length?pending:tasks)[Math.floor(Math.random()*(pending.length||tasks.length))];
+ const [k,c]=sample;
+ const p=products[k],shade=p.colors[c];
+ const text=pickThought(clientThoughts.greeting,{
+  title:job()[1].toLocaleLowerCase('tr-TR'),
+  product:p.label.toLocaleLowerCase('tr-TR'),
+  color:shade.name.toLocaleLowerCase('tr-TR')
+ });
+ showClientThought('hint',text,{force:true});
+}
+function reactClientThought(reaction){
+ if(!reaction)return;
+ if(reaction.type==='greeting'){greetClientThought();return}
+ const p=reaction.productId!==undefined?products[reaction.productId]:null;
+ const targetShade=p&&reaction.targetColor!==undefined?p.colors[reaction.targetColor]:null;
+ const list=clientThoughts[reaction.type];
+ if(!list)return;
+ const text=pickThought(list,{
+  product:p?p.label.toLocaleLowerCase('tr-TR'):'',
+  targetColor:targetShade?targetShade.name.toLocaleLowerCase('tr-TR'):'',
+  title:save.mode?'serbest stil':job()[1].toLocaleLowerCase('tr-TR')
+ });
+ const urgent=['warn','taskDone','almostDone'].includes(reaction.mood)||['taskDone','almostDone','wrongProduct','wrongColor','overdone'].includes(reaction.type);
+ showClientThought(reaction.mood,text,{force:urgent});
+}
+
+// --- 3. Kasa ve Para Üstü Mini Oyunu ---
+const CASH_DENOMS=[200,100,50,20,10,5,1];
+function chooseCashTender(total){
+ const candidates=new Set();
+ for(const bill of [10,20,50,100,200]){
+  if(bill>total&&bill-total<=180)candidates.add(bill);
+ }
+ if(total>=50&&total<150)candidates.add(150);
+ if(total>=100){
+  const up50=Math.ceil((total+1)/50)*50;
+  const up100=Math.ceil((total+1)/100)*100;
+  const up200=Math.ceil((total+1)/200)*200;
+  for(const v of [up50,up100,up200]){
+   if(v>total&&v-total<=180)candidates.add(v);
+  }
+ }
+ const list=[...candidates];
+ if(!list.length)return total+20;
+ return list[Math.floor(Math.random()*list.length)];
+}
+function decomposeCash(amount){
+ const out=[];let rem=amount;
+ for(const d of CASH_DENOMS){
+  while(rem>=d){out.push(d);rem-=d}
+ }
+ return out;
+}
+function checkoutPanel({money,rating,bonus,stars,ticket,onComplete}){
+ const who=visitor(),client=customerData(who);
+ const method=Math.random()<0.45?'card':'cash';
+ let settled=false;
+ const finishPayment=()=>{
+  if(settled||ticket!==save.round||!dialog.open)return;
+  settled=true;
+  dialog.close();
+  onComplete(method);
+ };
+
+ if(method==='card'){
+  modal('<section id="checkoutPanel" class="co-card-mode" aria-label="Kart ile ödeme">'+
+   '<div class="co-head"><img alt="" src="'+assets[client.key]+'"><div><small>Ödeme · Kart</small><h2>'+client.name+'</h2></div><b class="co-due">'+money+' ₺</b></div>'+
+   '<div class="co-pos">'+
+    '<div class="co-pos-screen" id="posScreen"><small>MAISON BELLA · POS</small><strong>'+money+' ₺</strong><span id="posStatus">Temassız kart bekleniyor…</span></div>'+
+    '<div class="co-pos-pad" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>'+
+   '</div>'+
+   '<button type="button" id="tapCard" class="co-bank-card" aria-label="Kartı POS cihazına okut">'+
+    '<span class="co-chip"></span><span class="co-wave">'+icon('card')+'</span>'+
+    '<small>TEMASSIZ BANKA KARTI</small><b>'+client.name.toLocaleUpperCase('tr-TR')+'</b>'+
+   '</button>'+
+   '<div class="actions"><button id="posCancel" class="secondary">Geri dön</button><button id="posPay" class="primary">'+icon('card')+' Kartı okut ('+money+' ₺)</button></div>'+
+  '</section>');
+  let busy=false;
+  const runPos=()=>{
+   if(busy||settled)return;
+   busy=true;
+   $('#posPay').disabled=true;$('#tapCard').disabled=true;$('#posCancel').disabled=true;
+   $('#tapCard').classList.add('tapping');
+   $('#posStatus').textContent='Kart okunuyor…';
+   tone(1480,0,.08,.05);
+   setTimeout(()=>{
+    if(!dialog.open)return;
+    $('#posScreen').classList.add('approved');
+    $('#posStatus').textContent='ONAYLANDI ✓  ·  +'+money+' ₺';
+    tone(1975,0,.11,.05);tone(2637,.09,.18,.04);
+    setTimeout(finishPayment,720);
+   },580);
+  };
+  $('#posPay').onclick=runPos;
+  $('#tapCard').onclick=runPos;
+  $('#posCancel').onclick=()=>dialog.close();
+  return;
+ }
+
+ // Nakit Ödeme & Para Üstü Mini Oyunu
+ const paid=chooseCashTender(money);
+ const expectedChange=paid-money;
+ const paidBills=decomposeCash(paid);
+ const tray=[];
+ const traySum=()=>tray.reduce((a,b)=>a+b,0);
+
+ modal('<section id="checkoutPanel" class="co-cash-mode" aria-label="Nakit ödeme ve para üstü">'+
+  '<div class="co-head"><img alt="" src="'+assets[client.key]+'"><div><small>Ödeme · Nakit</small><h2>'+client.name+'</h2></div><b class="co-due">'+money+' ₺</b></div>'+
+  '<div class="co-summary">'+
+   '<div><span>Toplam tutar</span><strong>'+money+' ₺</strong></div>'+
+   '<div><span>Verilen nakit</span><strong class="gold">'+paid+' ₺</strong></div>'+
+   '<div class="co-given-bills">'+paidBills.map(b=>'<span class="tl-mini" data-denom="'+b+'">'+b+' ₺</span>').join('')+'</div>'+
+  '</div>'+
+  '<div id="cashNotice" class="co-notice" role="status">“Buyurun, '+paid+' ₺. Para üstümü alabilir miyim?”</div>'+
+  '<div class="co-tray-wrap">'+
+   '<div class="row"><small>Tezgâhtaki para üstü: <b id="trayTotal">0 ₺</b></small><button id="clearTray" class="secondary" type="button">Temizle</button></div>'+
+   '<div id="changeTray" class="co-tray"><span class="co-tray-empty">Aşağıdaki kasadan banknot veya madeni para seç</span></div>'+
+  '</div>'+
+  '<div class="co-drawer-title">Kasa çekmecesi</div>'+
+  '<div id="cashDrawer" class="co-drawer">'+
+   CASH_DENOMS.map(d=>'<button type="button" class="tl-money '+(d===1?'tl-coin':'tl-bill')+'" data-denom="'+d+'" aria-label="'+d+' TL ekle"><b>'+d+'</b><small>₺</small></button>').join('')+
+  '</div>'+
+  '<div class="actions"><button id="cashCancel" class="secondary">Geri dön</button><button id="confirmChange" class="primary">'+icon('check')+' Onayla</button></div>'+
+ '</section>');
+
+ const notice=$('#cashNotice'),trayEl=$('#changeTray'),totalEl=$('#trayTotal');
+ const renderTray=()=>{
+  const sum=traySum();
+  totalEl.textContent=sum+' ₺';
+  if(!tray.length){
+   trayEl.innerHTML='<span class="co-tray-empty">Aşağıdaki kasadan banknot veya madeni para seç</span>';
+   return;
+  }
+  trayEl.innerHTML=tray.map((d,i)=>'<button type="button" class="tl-money tl-chip '+(d===1?'tl-coin':'tl-bill')+'" data-denom="'+d+'" data-idx="'+i+'" title="Geri al">'+d+' ₺</button>').join('');
+  trayEl.querySelectorAll('.tl-chip').forEach(btn=>btn.onclick=()=>{
+   tray.splice(+btn.dataset.idx,1);
+   tone(340,0,.06,.03);
+   renderTray();
+  });
+ };
+ $$('#cashDrawer .tl-money').forEach(btn=>btn.onclick=()=>{
+  if(settled)return;
+  const d=+btn.dataset.denom;
+  if(tray.length>=28)return;
+  tray.push(d);
+  tone(d===1?1320:520+Math.min(400,d*1.5),0,d===1?.09:.06,.035);
+  notice.classList.remove('warn','ok');
+  renderTray();
+ });
+ $('#clearTray').onclick=()=>{
+  if(settled||!tray.length)return;
+  tray.length=0;tone(300,0,.06,.03);renderTray();
+ };
+ $('#cashCancel').onclick=()=>dialog.close();
+ $('#confirmChange').onclick=()=>{
+  if(settled)return;
+  const sum=traySum();
+  if(sum===expectedChange){
+   notice.classList.remove('warn');notice.classList.add('ok');
+   notice.textContent='“Teşekkür ederim, tam tutar! Harika bir deneyimdi!”';
+   $('#confirmChange').disabled=true;$('#clearTray').disabled=true;$('#cashCancel').disabled=true;
+   tone(880,0,.09,.05);tone(1318,.08,.18,.05);
+   setTimeout(finishPayment,680);
+   return;
+  }
+  notice.classList.remove('ok','warn');
+  void notice.offsetWidth;
+  notice.classList.add('warn');
+  notice.textContent=sum<expectedChange
+   ?'“Şey, para üstü biraz eksik gibi… Tekrar hesaplar mısın?”'
+   :'“Fazla para üstü koydun, hakkın geçmesin! Birazını geri al.”';
+  tone(220,0,.14,.045);tone(185,.1,.16,.04);
+ };
+ renderTray();
+}
+
 export function initUIControls(){
+ensureThoughtBubble();
 $$('[data-icon]').forEach(el=>{el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));if(el.title)el.setAttribute('aria-label',el.title)});
 
 $('#close').onclick=()=>dialog.close();
@@ -1028,7 +1322,9 @@ $('#salonName').onclick=()=>{
 }
 
 export {
- toast, modal, active, confirmChange, settingsPanel, sprite, showTray, productList,
+ toast, modal, active, confirmChange, settingsPanel, radioPanel,
+ showClientThought, greetClientThought, reactClientThought, checkoutPanel,
+ sprite, showTray, productList,
  hideGuide, showGuide, options, sliders, toolsUI, progress, wallet, clientUI, layerPanel,
  canUse, tipParams, tipPreview, tipPanel, bookEntry, tillPanel,
  currentDay, slot, planner, jobNumber, entries, dailyOffer, dayScore,

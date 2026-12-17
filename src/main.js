@@ -1,6 +1,6 @@
 import {
  $, $$, S, clamp, assets, faces, products, commissions, baseIndex, loadCast,
- key, defaults, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon
+ key, defaults, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
 } from './data.js';
 import { tone, initAudioControls } from './audio.js';
 import { station, makeRoom } from './world.js';
@@ -14,13 +14,13 @@ import {
 import {
  face, setFace, style, jewel, clip, layers, setMasks, preview, setPreview,
  eyesClosed, setEyesClosed, setEyes, applyAction, restore, render, evaluate, surface,
- compareSheet, reopen, report, wireReport, cancelSample
+ compareSheet, reopen, report, wireReport, cancelSample, analyzeStrokeReaction
 } from './paint.js';
 import {
  toast, modal, active, confirmChange, showTray, productList,
  hideGuide, showGuide, options, sliders, toolsUI, progress, wallet, clientUI,
  bookEntry, slot, jobNumber, payout, prestigeIncome, settle, updateClock, evening,
- visitor, pastGuest, showroom, idealPhoto, initUIControls
+ visitor, pastGuest, showroom, idealPhoto, initUIControls, reactClientThought, checkoutPanel
 } from './ui.js';
 
 let save;
@@ -112,15 +112,17 @@ function start(){
  if(!save.mode&&save.inChair&&$('#shop').hidden)station?.ready();
 }
 
-function changed(){
+function changed(lastAction=null){
  if(!layers[id])blend=false;
  const before=$$('.task.done').length;progress();toolsUI();persist();
- if($$('.task.done').length>before){sculpture?.react();tone(784);tone(1046,.1);toast('İstek tamamlandı  ✓')}
+ const newlyDone=$$('.task.done').length>before;
+ if(newlyDone){sculpture?.react();tone(784);tone(1046,.1);toast('İstek tamamlandı  ✓')}
+ if(lastAction)reactClientThought(analyzeStrokeReaction(lastAction,newlyDone));
 }
 function commit(a,drawn=false){
  if(preview)toggleCompare();
  if(!drawn){applyAction(a);render()}
- actions.push(a);redo=[];changed();
+ actions.push(a);redo=[];changed(a);
 }
 function historyStep(forward){
  if(current||!(forward?redo:actions).length)return;
@@ -234,16 +236,23 @@ $('#finish').onclick=()=>{
  const copy=save.mode?'Serbest stil':stars===3?'“Tam hayal ettiğim gibi oldu!”':stars===2?'“Çok güzel, birkaç küçük dokunuş daha olabilir.”':'“İsteklerime bir kez daha bakabilir miyiz?”';
  modal('<h2>'+actorName()+' <i>• '+(save.mode?'Serbest':job()[1])+'</i></h2><img class="result" src="'+photo(630)+'" alt="Son görünüm">'+
  (save.mode?'':'<div class="row"><h2 class="gold" style="margin:12px 0 0">'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'</h2><b>%'+rating+' memnuniyet</b><b>+'+money+' ₺</b></div>')+
- '<p>'+copy+(!save.mode&&prestige?' <b>Prestij geliri olarak '+prestige+' ₺ dahil.</b>':'')+(bonus?' <b>Ek istek için 25 ₺ dahil.</b>':'')+'</p>'+report(scores)+'<button id="sheet" class="secondary">'+icon('compare')+' Önce / Sonra fotoğrafını indir</button><div class="actions"><button id="back" class="secondary">Düzenle</button><button id="export" class="secondary">'+icon('download')+' PNG indir</button><button class="primary" id="next">'+(save.mode?'Portfolyoya ekle':'Randevuyu bitir')+'</button></div>');
+ '<p>'+copy+(!save.mode&&prestige?' <b>Prestij geliri olarak '+prestige+' ₺ dahil.</b>':'')+(bonus?' <b>Ek istek için 25 ₺ dahil.</b>':'')+'</p>'+report(scores)+'<button id="sheet" class="secondary">'+icon('compare')+' Önce / Sonra fotoğrafını indir</button><div class="actions"><button id="back" class="secondary">Düzenle</button><button id="export" class="secondary">'+icon('download')+' PNG indir</button><button class="primary" id="next">'+(save.mode?'Portfolyoya ekle':'Ödemeye geç')+'</button></div>');
  wireReport();$('#export').onclick=download;$('#back').onclick=()=>dialog.close();
  $('#next').onclick=()=>{
   if(ticket!==save.round||!dialog.open)return;
-  archive(save.mode?null:rating);dialog.close();tone(523);tone(659,.12);tone(784,.25);
-  if(save.mode)return toast('Portfolyona eklendi.');
+  if(save.mode){
+   archive(null);dialog.close();tone(523);tone(659,.12);tone(784,.25);
+   return toast('Portfolyona eklendi.');
+  }
   const departing=job()[0],departName=actorName();
-  if(eyesClosed)setEyes(false);
-  if(!settle(money,rating,bonus,stars))return;
-  shopRoom?.makeover();runWalk(false,departing,money,departName);
+  const finalize=payment=>{
+   archive(rating);tone(523);tone(659,.12);tone(784,.25);
+   if(eyesClosed)setEyes(false);
+   if(!settle(money,rating,bonus,stars,payment))return;
+   shopRoom?.makeover();runWalk(false,departing,money,departName);
+  };
+  if(money<=0){dialog.close();finalize('');return}
+  checkoutPanel({money,rating,bonus,stars,ticket,onComplete:finalize});
  };
 };
 $('#gallery').onclick=()=>{

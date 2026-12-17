@@ -2,7 +2,7 @@ import {
  $, S, clamp, faces, irises, landmarks, products, art, pictures, faceShells,
  baseIndex, icon, order, dialog, brief, stage
 } from './data.js';
-import { tone, footfall, doorChime } from './audio.js';
+import { tone, footfall, doorChime, getRadioState, onRadioChange } from './audio.js';
 import { createTour, isTouchpadWheel, hideCursor, coords, layout, toggleCompare, current } from './player.js';
 import {
  sculpture, turnFace, sampleComplexion, sculptIdentity, skinColor,
@@ -10,7 +10,7 @@ import {
 } from './scene.js';
 import { face, style, layers, preview, render, asHex } from './paint.js';
 import {
- toolsUI, showGuide, hideGuide, displayHour, schedulePanel, tillPanel, visitor
+ toolsUI, showGuide, hideGuide, displayHour, schedulePanel, tillPanel, radioPanel, visitor
 } from './ui.js';
 import { save, id, settings, accessory, choose, start, storePanel } from './main.js';
 
@@ -1579,6 +1579,45 @@ function makeRoom(host){
   label(desk,'KASA',-.49,1.405,.037,.365,.147,'#333646','#eac88a').rotation.x=.28;
   for(let k=0;k<4;k++)box(desk,-.631+k*.095,1.279,.119,.068,.034,.08,k===3?metal:0x725952);
   for(let k=0;k<3;k++)box(desk,.04,1.15+.021*k,.161,.361,.022,.251,k%2?white:0xac6151).rotation.y=.08-k*.12;
+  // Clickable 3D retro radio on the reception counter.
+  const radio=group(desk,.20,1.145,-.24);radio.rotation.y=-.24;radio.userData.use='radio';
+  const radioWood=0x6f3829,radioChrome=0xc6cdd2;
+  for(const sx of [-.16,.16])for(const sz of [-.07,.07])rod(radio,sx,.012,sz,.022,.024,dark);
+  box(radio,0,.145,0,.42,.24,.20,radioWood);
+  box(radio,0,.145,.098,.386,.206,.014,metal);
+  box(radio,0,.145,.103,.368,.188,.012,0x2e1c20);
+  // Left speaker grille with horizontal slats
+  box(radio,-.072,.145,.109,.195,.156,.008,0xf2dfc2);
+  for(let s=-2;s<=2;s++)box(radio,-.072,.145+s*.029,.115,.192,.007,.006,metal);
+  // Right retro frequency dial
+  const dialCanvas=document.createElement('canvas');dialCanvas.width=256;dialCanvas.height=96;
+  const dg=dialCanvas.getContext('2d');
+  dg.fillStyle='#2a1d19';dg.fillRect(0,0,256,96);
+  const dgrad=dg.createLinearGradient(0,0,256,0);
+  dgrad.addColorStop(0,'#4e3322');dgrad.addColorStop(.5,'#875832');dgrad.addColorStop(1,'#4e3322');
+  dg.fillStyle=dgrad;dg.fillRect(8,10,240,76);
+  dg.strokeStyle='#ffe2a8';dg.lineWidth=2;dg.beginPath();dg.moveTo(20,56);dg.lineTo(236,56);dg.stroke();
+  dg.fillStyle='#ffefc9';dg.font='bold 18px Manrope, Arial';dg.textAlign='center';
+  ['88','94','101','108'].forEach((n,i)=>{const x=34+i*62;dg.fillText(n,x,40);dg.fillRect(x-1,48,2,16)});
+  dg.fillStyle='#ff6b4a';dg.fillRect(142,16,4,64);
+  const dialTex=new T.CanvasTexture(dialCanvas);dialTex.colorSpace=T.SRGBColorSpace;
+  const dialMesh=mesh(radio,new T.PlaneGeometry(.125,.058),new T.MeshBasicMaterial({map:dialTex}),.104,.185,.114);
+  dialMesh.castShadow=false;
+  // Two rotary brass knobs and pilot indicator LED
+  for(const kx of [.068,.138]){
+   const knob=rod(radio,kx,.104,.118,.024,.024,metal);knob.rotation.x=Math.PI/2;
+   rod(radio,kx,.104,.131,.015,.006,dark).rotation.x=Math.PI/2;
+  }
+  const radioLampMat=new T.MeshBasicMaterial({color:getRadioState().playing?0xffcb6b:0x573438});
+  const radioLamp=oval(radio,.152,.222,.113,.011,.011,.008,radioLampMat);
+  radioLamp.castShadow=false;
+  room.userData.radioLamp=radioLampMat;
+  // Carry handle & angled telescopic chrome antenna
+  for(const hx of [-.14,.14])box(radio,hx,.275,0,.018,.025,.025,metal);
+  box(radio,0,.29,0,.30,.014,.022,metal);
+  const antenna=group(radio,-.15,.265,-.06);antenna.rotation.set(-.18,0,.32);
+  rod(antenna,0,.17,0,.005,.34,radioChrome);
+  oval(antenna,0,.345,0,.011,.011,.011,radioChrome);
   door.userData.use=chair.userData.use='work';desk.userData.use='till';
   const sofa=group(room,3.67,0,-.71);sofa.rotation.y=-1.26;
   box(sofa,0,.316,0,2.1,.54,.84,seat);box(sofa,0,.797,-.366,2.13,.65,.17,seat);
@@ -1747,7 +1786,7 @@ function makeRoom(host){
   while(object){if(object.userData.use)return object.userData.use;object=object.parent}
  }
  function interactionName(key){
-  return ({work:$('#work').textContent,till:'Kasa defteri',plan:'Ajanda',sign:'Tabelayı değiştir',room:'Tadilat',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
+  return ({work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',room:'Tadilat',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
  }
  function hover(e){
   const target=targetAt(e);
@@ -1776,6 +1815,7 @@ function makeRoom(host){
  function activate(key){
   if(key==='work'||key==='station')$('#work').click();
   else if(key==='till')tillPanel();
+  else if(key==='radio')radioPanel();
   else if(key==='sign')$('#salonName').click();
   else if(key==='plan')schedulePanel();
   else if(key)storePanel(key)
@@ -1804,6 +1844,12 @@ function makeRoom(host){
   zoom=clamp(zoom-e.deltaY*.001,.8,1.8);resize()
  };
  window.addEventListener('resize',resize);
+ onRadioChange(state=>{
+  if(room?.userData.radioLamp){
+   room.userData.radioLamp.color.setHex(state.playing?0xffcb6b:0x573438);
+   draw();
+  }
+ });
  build();
  return {scene,renderer,seat,build,walk,resize,get body(){return actor},get room(){return room},makeover(){},show(index,seated){lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
 }

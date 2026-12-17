@@ -19,3 +19,9 @@ Tek parça `index.html` dosyasını bozmadan modüler yapıya bölmek için sır
 - [x] **12. ESC tuşu hiyerarşisi**: Açık modal/ekranlardan üst ekrana ve dükkân ana görünümüne dönüş; dükkân ana görünümündeyken ESC ile Ayarlar menüsünü açma/kapatma.
 - [x] **13. Ayarlar menüsü ve Tüm İlerlemeyi Sıfırla**: Ayarlar menüsüne onaylı "Tüm İlerlemeyi Sıfırla" butonu ekleyip `localStorage` kaydını silerek oyunu sıfırdan başlatma.
 - [x] **14. Duvardaki tabloların düzenlenmesi**: Dükkân duvarlarındaki 5 tablodan isim yazılarını kaldırma ve Canvas/texture aşamasında doygunluk/kontrast düşürüp sıcak pastel tonlama + mat ışıklandırmayla atmosfere uydurma.
+
+## Paket 2 — Radyo, Müşteri Düşünce Kutusu ve Kasa Mini Oyunu
+
+- [x] **15. Dükkan radyosu ve modüler müzik motoru**: Resepsiyon tezgâhına tıklanabilir 3B retro radyo (`src/world.js`), etkileşim ipucu, çal/duraklat, önceki/sonraki parça, ses seviyesi ve 7 parçalık çalma listesi içeren mini radyo paneli (`src/ui.js`) ile `assets/music/` MP3 desteğine hazır 7 farklı tarzda Web Audio API sentez döngüsü (`src/audio.js`).
+- [x] **16. Müşteri düşünce kutusu (thought bubble)**: Makyaj/koltuk ekranına müşterinin otururken ipucu veren, makyaj sırasında doğru renk/ürün, yanlış ürün, yanlış ton ve abartılı/taşan uygulamalara anlık Türkçe tepkiler gösteren düşünce kutusu (`src/data.js`, `src/paint.js`, `src/ui.js`).
+- [x] **17. Kasa ve para üstü mini oyunu**: Randevu bitişinde rastgele Kart (POS cihazı / temassız kart okutma) veya Nakit (kasa çekmecesinde tıklanabilir 200, 100, 50, 20, 10, 5, 1 ₺ banknot ve madeni para ile para üstü tamamlama, müşteri uyarısı ve kasa defterine işleme) ödeme aşaması (`src/ui.js`, `src/main.js`).

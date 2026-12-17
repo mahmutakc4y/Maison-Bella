@@ -11,7 +11,7 @@ import {
 import { active, modal, toast, toolsUI, options, progress, confirmChange, hideGuide } from './ui.js';
 import {
  save, actions, id, config, goal, done, accessory, erase, blend,
- setErase, setBlend, persist, choose, commit, start, download
+ setErase, setBlend, persist, choose, commit, commission, start, download
 } from './main.js';
 
 // A local palette. Blends mix absorption-to-scattering ratios per channel.
@@ -722,6 +722,65 @@ function lookbook(){
 }
 
 
+function analyzeStrokeReaction(a,completedNow=false){
+ if(save.mode)return {type:'freestyle',mood:'happy'};
+ if(!a)return null;
+ if(a.type==='clear')return {type:'greeting',mood:'hint'};
+ if(a.type==='wipe')return {type:'erase',mood:'hint',productId:a.id};
+ if(a.type==='style'){
+  const extra=commission();
+  if(extra.k===10&&a.value===extra.finish)return {type:'taskDone',mood:'happy',productId:10};
+  return {type:'happyColor',mood:'happy',productId:10};
+ }
+ if(a.erase)return {type:'erase',mood:'hint',productId:a.id};
+ if(a.blend)return {type:'blend',mood:'happy',productId:a.id};
+ const k=a.type==='jewel'?11:a.type==='clip'?19:a.id;
+ if(k===undefined||!products[k])return null;
+ const tasks=goal();
+ const target=tasks.find(([t])=>t===k);
+ if(!target){
+  if(k===10&&commission().k===10)return {type:'happyColor',mood:'happy',productId:k};
+  return {type:'wrongProduct',mood:'warn',productId:k};
+ }
+ const [tk,tc]=target;
+ if(a.type==='jewel'||a.type==='clip'){
+  if(!a.value)return {type:'erase',mood:'hint',productId:k};
+  if(a.value[0]===tc){
+   const allDone=tasks.every(([gk,gc])=>done(evaluate(gk,gc)));
+   return {type:allDone?'almostDone':completedNow?'taskDone':'happyColor',mood:'happy',productId:k,targetColor:tc};
+  }
+  return {type:'wrongColor',mood:'warn',productId:k,targetColor:tc};
+ }
+ const applied=rgb(a.hex||products[k].colors[a.color].hex);
+ const ref=rgb(products[k].colors[tc].hex);
+ const colorDist=Math.hypot(applied[0]-ref[0],applied[1]-ref[1],applied[2]-ref[2]);
+ if(colorDist>78)return {type:'wrongColor',mood:'warn',productId:k,targetColor:tc};
+ const layer=layers[k];
+ if(layer){
+  const m=mask(k,[13,16,18].includes(k)?(layer.variant||0):0),ink=layer.ink,op=layer.opacity??1;
+  let inside=0,outside=0,heavyPx=0,maskPx=0;
+  for(let i=0;i<m.length;i+=9){
+   const alpha=ink[i*4+3]*op;
+   if(m[i]>35)maskPx++;
+   if(!alpha)continue;
+   if(m[i]>18){
+    inside+=alpha;
+    if(alpha>232)heavyPx++;
+   }else if(![5,6,13,16,18].includes(k)){
+    outside+=alpha;
+   }
+  }
+  if(outside>inside*.42&&outside>1800)return {type:'overdone',mood:'warn',productId:k};
+  if([0,1,2,3,4,12].includes(k)&&maskPx>0&&(heavyPx/maskPx)>.72&&(a.flow||0)>=88){
+   return {type:'overdone',mood:'warn',productId:k};
+  }
+ }
+ const allDone=tasks.every(([gk,gc])=>done(evaluate(gk,gc)));
+ if(allDone)return {type:'almostDone',mood:'happy',productId:k,targetColor:tc};
+ if(completedNow)return {type:'taskDone',mood:'happy',productId:k,targetColor:tc};
+ return {type:'happyColor',mood:'happy',productId:k,targetColor:tc};
+}
+
 export function setEyesClosed(v){ eyesClosed = v; }
 export function setFace(v){ face = v; }
 export function setStyle(v){ style = v; }
@@ -743,5 +802,5 @@ export {
  mask, setBase, accessories, render, smoothSample, beginStroke, sprayDot, tipDensity,
  line, pressureTip, segment, flush, applyAction, restore, evaluate,
  individualDetail, addDetails, drawClip, lens, placeDetails,
- compareSheet, reopen, report, wireReport, applyLook, lookbook
+ compareSheet, reopen, report, wireReport, applyLook, lookbook, analyzeStrokeReaction
 };

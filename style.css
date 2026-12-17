@@ -760,3 +760,175 @@ body[data-chair="tray"] #brief .task .meter{inset:0}
  body[data-chair] header .profile #gallery{display:none}
 }
 @media(max-height:640px) and (min-width:901px){body[data-chair] #brief{padding:12px}body[data-chair] #photoWish{width:68%}}
+
+/* --- Paket 2: Dükkan Radyosu Mini Paneli --- */
+dialog:has(#radioPanel){
+ width:min(392px,92vw);padding:22px 22px 18px;
+ background:linear-gradient(155deg,#472b28,#241519 72%);
+ border:1px solid #f0be8852;border-radius:24px;
+ box-shadow:0 24px 68px #12060880,inset 0 1px #ffdfc024;
+}
+#radioPanel{display:grid;gap:14px}
+.rd-header{display:flex;align-items:center;justify-content:space-between;padding-right:34px}
+.rd-dial{display:flex;align-items:baseline;gap:10px}
+.rd-dial span{font:700 11px/1 Manrope,sans-serif;letter-spacing:.14em;color:#331c1a;background:linear-gradient(120deg,#f7d3a0,#d99f62);padding:5px 9px;border-radius:99px}
+.rd-dial em{font-style:normal;font-size:12px;color:var(--muted);letter-spacing:.04em}
+.rd-eq{display:flex;align-items:flex-end;gap:3px;height:18px;padding:2px 4px}
+.rd-eq i{display:block;width:3px;height:5px;border-radius:3px;background:var(--gold);opacity:.4;transition:height .2s}
+#radioPanel.playing .rd-eq i{opacity:1;animation:rdBar .72s ease-in-out infinite alternate}
+#radioPanel.playing .rd-eq i:nth-child(2){animation-delay:.18s}
+#radioPanel.playing .rd-eq i:nth-child(3){animation-delay:.36s}
+#radioPanel.playing .rd-eq i:nth-child(4){animation-delay:.52s}
+@keyframes rdBar{from{height:4px}to{height:16px}}
+.rd-now{background:linear-gradient(135deg,#201115b8,#331e21b8);border:1px solid #f5c9972e;border-radius:16px;padding:13px 15px;text-align:center}
+.rd-now small{display:inline-block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.rd-now h3{font-size:26px;color:#fff6e8;line-height:1.15}
+.rd-controls{display:flex;align-items:center;justify-content:center;gap:12px}
+.rd-controls button{border-radius:50%;width:46px;height:46px;padding:0;flex:none}
+.rd-controls #radioPlay{width:56px;height:56px;min-height:56px}
+.rd-vol{display:flex;align-items:center;gap:10px;background:#190d1166;border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.rd-vol svg{width:17px;height:17px;margin:0;color:var(--gold)}
+.rd-vol output{width:34px;font-variant-numeric:tabular-nums}
+.rd-list-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);padding:2px 2px 0}
+#radioList{display:grid;gap:5px;max-height:220px;overflow:auto;padding-right:3px;scrollbar-width:thin;scrollbar-color:#cea09666 transparent}
+.rd-track{justify-content:flex-start;padding:9px 11px;border-radius:12px;border:1px solid transparent;background:#fff4e808;gap:10px;text-align:left;font-size:13px}
+.rd-track:hover{background:#ffead414}
+.rd-track.active{background:linear-gradient(120deg,#f5c99629,#c4775f1f);border-color:#f0be8875;color:#ffe6c4}
+.rd-num{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:#ffffff14;color:var(--muted);flex:none}
+.rd-track.active .rd-num{background:var(--gold);color:#2f191c;font-weight:700}
+.rd-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-genre{font-style:normal;font-size:10px;color:var(--gold);background:#f6cc9818;border:1px solid #f6cc982e;padding:2px 7px;border-radius:99px;flex:none}
+
+/* --- Paket 2: Müşteri Düşünce Kutusu (Thought Bubble) --- */
+#thoughtBubble{
+ position:absolute;z-index:4;pointer-events:none;
+ left:calc(var(--left) + var(--pad) + 16px);top:calc(var(--space) + 56px);
+ max-width:clamp(195px,18.5vw,265px);
+ display:flex;align-items:flex-start;gap:9px;
+ padding:11px 14px;border-radius:18px;
+ background:linear-gradient(145deg,#fff9f1f5,#f7e7dbf0);
+ color:#361d26;border:1px solid #fffdf9;
+ box-shadow:0 12px 32px #1c081142,0 2px 6px #1c08111f;
+ transition:transform .24s ease,border-color .24s ease,background .24s ease;
+}
+body[data-chair] #thoughtBubble{top:calc(var(--head) + 58px)}
+body[data-chair="tray"] #thoughtBubble{left:calc(clamp(192px,18vw,285px) + var(--pad) + 16px);top:calc(var(--head) + 14px)}
+body[data-chair="moving"] #thoughtBubble{opacity:0}
+#thoughtBubble::before,#thoughtBubble::after{
+ content:"";position:absolute;border-radius:50%;
+ background:#faede2f2;border:1px solid #fffdf9;box-shadow:0 3px 8px #1c081126;
+}
+#thoughtBubble::before{width:11px;height:11px;right:24px;bottom:-9px}
+#thoughtBubble::after{width:7px;height:7px;right:15px;bottom:-17px}
+#thoughtBubble[data-mood="happy"]{border-color:#d8a96c;background:linear-gradient(145deg,#fffbf2f7,#f8ebd7f5)}
+#thoughtBubble[data-mood="warn"]{border-color:#d96d62;background:linear-gradient(145deg,#fff6f2f7,#f9dfd8f5)}
+#thoughtBubble.pop{animation:tbPop .36s cubic-bezier(.22,1.15,.36,1)}
+@keyframes tbPop{0%{transform:scale(.92) translateY(4px)}60%{transform:scale(1.03) translateY(-1px)}100%{transform:scale(1) translateY(0)}}
+.tb-badge{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;background:#8c3c531a;color:#84364e;margin-top:1px}
+#thoughtBubble[data-mood="happy"] .tb-badge{background:#3469531f;color:#2f644e}
+#thoughtBubble[data-mood="warn"] .tb-badge{background:#c94b3b24;color:#a83327}
+.tb-badge svg{width:14px;height:14px}
+.tb-body{min-width:0}
+.tb-who{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8e495d;margin-bottom:2px}
+#thoughtBubble[data-mood="warn"] .tb-who{color:#a83327}
+.tb-text{font-size:12.5px;line-height:1.38;color:#341c24;margin:0}
+@media(max-width:1160px) and (min-width:901px){
+ #thoughtBubble{left:var(--center);transform:translateX(-50%);top:calc(var(--head) + 56px);max-width:260px}
+ #thoughtBubble.pop{animation:none}
+ #thoughtBubble::before{right:auto;left:50%;transform:translateX(-50%)}
+ #thoughtBubble::after{right:auto;left:calc(50% + 9px)}
+}
+@media(max-width:900px){
+ #thoughtBubble,body[data-chair] #thoughtBubble,body[data-chair="tray"] #thoughtBubble{
+  left:50%;transform:translateX(-50%);top:calc(var(--head) + 96px);
+  max-width:min(270px,84vw);padding:8px 11px;border-radius:14px;
+ }
+ #thoughtBubble.pop{animation:none}
+ #thoughtBubble::before,#thoughtBubble::after{display:none}
+ .tb-text{font-size:11.5px}
+}
+
+/* --- Paket 2: Kasa ve Para Üstü Mini Oyunu --- */
+dialog:has(#checkoutPanel){
+ width:min(540px,95vw);padding:24px;
+ background:linear-gradient(148deg,#3f272d,#211519 76%);
+ border:1px solid #f4c89748;
+}
+#checkoutPanel{display:grid;gap:14px}
+.co-head{display:flex;align-items:center;gap:12px;padding-right:32px}
+.co-head img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #f5cc9970}
+.co-head small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.co-head h2{margin:0;font-size:28px;line-height:1.1}
+.co-due{margin-left:auto;font-size:22px;color:#331c1e;background:linear-gradient(120deg,#fae0b8,#eab980);padding:6px 13px;border-radius:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Kart POS cihazı */
+.co-pos{background:linear-gradient(160deg,#2d313a,#191c22);border:1px solid #ffffff1c;border-radius:18px;padding:16px;box-shadow:inset 0 2px 8px #00000055,0 10px 24px #0f070a52;display:grid;gap:12px;max-width:300px;width:100%;margin:4px auto 0}
+.co-pos-screen{background:linear-gradient(145deg,#1d353c,#14262b);border:2px solid #496770;border-radius:11px;padding:12px;text-align:center;display:grid;gap:4px;transition:background .25s,border-color .25s}
+.co-pos-screen small{font-size:10px;letter-spacing:.14em;color:#9cc7cf}
+.co-pos-screen strong{font-size:28px;color:#eaf9fc;font-variant-numeric:tabular-nums}
+.co-pos-screen span{font-size:12px;color:#b8e0e6}
+.co-pos-screen.approved{background:linear-gradient(145deg,#1c4a35,#133325);border-color:#68c996}
+.co-pos-screen.approved span{color:#b7f7d2;font-weight:700}
+.co-pos-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 22px}
+.co-pos-pad i{display:block;height:10px;border-radius:4px;background:#3e434f;border-bottom:2px solid #12141a}
+.co-bank-card{
+ position:relative;max-width:270px;width:100%;margin:0 auto;padding:16px 18px;border-radius:15px;
+ background:linear-gradient(135deg,#8d3751,#4b1d30 58%,#2b1320);
+ border:1px solid #f7cf9c55;box-shadow:0 12px 26px #12050b66;
+ display:grid;justify-items:start;gap:6px;text-align:left;color:#fff4e6;
+ transition:transform .35s cubic-bezier(.22,1.1,.36,1),box-shadow .35s;
+}
+.co-bank-card:hover:enabled{transform:translateY(-3px);background:linear-gradient(135deg,#9b3f5b,#542136 58%,#311625)}
+.co-bank-card.tapping{transform:translateY(-28px) scale(.96);box-shadow:0 0 24px #f5cc9666}
+.co-chip{width:32px;height:22px;border-radius:5px;background:linear-gradient(135deg,#f8dfaa,#c7944b);border:1px solid #fff3d188;margin-bottom:6px}
+.co-wave{position:absolute;top:14px;right:15px;color:#f7d5a8}
+.co-bank-card small{font-size:9px;letter-spacing:.16em;color:#f0cbb7}
+.co-bank-card b{font-size:14px;letter-spacing:.08em;color:#fff6e8}
+
+/* Nakit ödeme & kasa çekmecesi */
+.co-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#1a0f137a;border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+.co-summary span{display:block;font-size:11px;color:var(--muted)}
+.co-summary strong{font-size:19px;font-variant-numeric:tabular-nums}
+.co-given-bills{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--line)}
+.tl-mini{font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;border:1px solid #ffffff38;color:#fff}
+.co-notice{background:#fff5ea12;border:1px solid #f5cc993d;border-radius:13px;padding:10px 13px;font-size:13px;line-height:1.45;color:#ffeedc;font-style:italic}
+.co-notice.warn{background:#b8383430;border-color:#eb7a6e;color:#ffd9d2;animation:coShake .34s ease}
+.co-notice.ok{background:#2d6e5038;border-color:#74cf9f;color:#d6fbe4}
+@keyframes coShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}60%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+.co-tray-wrap{display:grid;gap:7px}
+.co-tray-wrap .row small{font-size:12px;color:var(--muted)}
+.co-tray-wrap #clearTray{flex:none;padding:5px 11px;font-size:11px;min-height:auto}
+.co-tray{min-height:58px;background:linear-gradient(180deg,#25161b,#1b1014);border:1px dashed #f2c48e48;border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.co-tray-empty{font-size:12px;color:#b89e98;margin:auto}
+.co-drawer-title{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:-6px}
+.co-drawer{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#190e1299;border:1px solid #f3c6952e;border-radius:16px;padding:10px}
+.tl-money{position:relative;font-weight:700;color:#fff;text-shadow:0 1px 2px #00000066;border:1px solid #ffffff44;transition:transform .14s,filter .14s}
+.tl-money:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.tl-bill{height:48px;border-radius:9px;padding:4px 8px;gap:3px;box-shadow:inset 0 0 0 2px #ffffff22,0 4px 10px #0000003d}
+.tl-bill b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}
+.tl-bill small{font-size:12px;opacity:.92}
+.tl-coin{
+ width:48px;height:48px;border-radius:50%;margin:0 auto;padding:0;gap:1px;
+ background:radial-gradient(circle at 38% 35%,#eef1f5 0%,#bfc6ce 53%,#c89c52 56%,#f6d78a 74%,#a57834 100%)!important;
+ color:#2b221a;text-shadow:0 1px 0 #ffffff88;border:2px solid #f8dfa0;
+ box-shadow:0 4px 10px #0000004a,inset 0 1px 3px #fff8;
+}
+.tl-coin b{font-size:16px;color:#2b221a}
+.tl-coin small{font-size:11px;color:#2b221a}
+.tl-chip{height:34px;padding:4px 10px;font-size:12px;border-radius:8px}
+.tl-chip.tl-coin{width:36px;height:36px;margin:0;border-radius:50%;font-size:11px}
+
+/* Gerçekçi TL Banknot Renk Paletleri */
+[data-denom="200"]{background:linear-gradient(135deg,#9f5f8f,#6f3d67 60%,#b57aa0)}
+[data-denom="100"]{background:linear-gradient(135deg,#3f78a8,#285078 60%,#5a95c4)}
+[data-denom="50"]{background:linear-gradient(135deg,#d68238,#a55820 60%,#e69e56)}
+[data-denom="20"]{background:linear-gradient(135deg,#4f915b,#2f663c 60%,#6eb07a)}
+[data-denom="10"]{background:linear-gradient(135deg,#c94c5b,#8f2d3b 60%,#dc6a77)}
+[data-denom="5"]{background:linear-gradient(135deg,#8d679c,#5d3f6b 60%,#a882b5)}
+@media(max-width:480px){
+ .co-drawer{grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}
+ .tl-bill{height:42px}
+ .tl-bill b{font-size:15px}
+ .co-head h2{font-size:23px}
+ .co-due{font-size:18px;padding:5px 10px}
+}

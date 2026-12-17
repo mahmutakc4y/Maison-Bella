@@ -489,7 +489,9 @@ const icons={
  undo:'M9 5 3 11l6 6M4 11h9q8 0 8 8',redo:'M15 5l6 6-6 6m5-6h-9q-8 0-8 8',
  compare:'M12 2v20M8 5H3v14h5M16 5h5v14h-5M6 12h.5m11 0h.5',
  minus:'M5 12h14',plus:'M5 12h14M12 5v14',hand:'M6 12V6a1.5 1.5 0 1 1 3 0v5-7a1.5 1.5 0 1 1 3 0v7-6a1.5 1.5 0 1 1 3 0v6-4a1.5 1.5 0 1 1 3 0v8c0 9-10 8-12 4l-4-6q-1-4 4-1Z',
- arrow:'M3 12h18m-7-7 7 7-7 7',x:'M5 5l14 14M19 5 5 19',check:'M4 12l5 5L20 6',download:'M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5'
+ arrow:'M3 12h18m-7-7 7 7-7 7',x:'M5 5l14 14M19 5 5 19',check:'M4 12l5 5L20 6',download:'M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5',
+ play:'M8 5v14l11-7z',pause:'M7 5h3.5v14H7ZM13.5 5H17v14h-3.5Z',prev:'M18 6l-8 6 8 6V6ZM6 6v12',next:'M6 6l8 6-8 6V6ZM18 6v12',
+ volume:'M11 5L6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',card:'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7ZM2 10h20M6 15h4'
 };
 const icon=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[n]+'"/></svg>';
 
@@ -520,9 +522,69 @@ const contracts=[
  {name:'Kusursuz gün',detail:'4 randevunun her birinde en az %93 puan al.',amount:70,target:4,success:e=>e.rating>=93}
 ];
 
+const clientThoughts={
+ greeting:[
+  'Bugün {title} için özellikle {color} {product} tonunu hayal ediyorum!',
+  'Sana güveniyorum, {color} {product} yüzümde harika duracak.',
+  'Aynaya bakınca {title} havasını hemen yakalayalım, {product} çok önemli!',
+  'Heyecanlıyım! {color} tonuyla başlasak nasıl olur?'
+ ],
+ happyColor:[
+  'Ooh, işte tam istediğim ton!',
+  'Bu {product} rengi tenime şahane oturdu!',
+  'Ellerine sağlık, aynada çok zarif duruyor!',
+  'Harika gidiyorsun, tam hayalimdeki gibi!',
+  'Mm, fırça dokunuşun ne kadar yumuşak!'
+ ],
+ taskDone:[
+  'Bayıldım! Bu detay kusursuz oldu!',
+  'İşte bu! İstediğim etkiyi birebir yakaladın!',
+  'Gözlerimi aynadan alamıyorum, harikasın!',
+  'Tam puanlık dokunuş, sıradakine geçelim!'
+ ],
+ wrongProduct:[
+  'Hmm, bugün {product} planlamamıştım ama bakalım…',
+  'Şey, {product} biraz sürpriz oldu sanki!',
+  'Emin misin? Listemde {product} yoktu galiba.',
+  'Aa, {product} mı? İsteklerime bir göz atsak mı?'
+ ],
+ wrongColor:[
+  'Bu {product} rengi biraz farklı mı kaçtı ne?',
+  'Sanki daha çok {targetColor} tonunu hayal etmiştim…',
+  'Aa, rengi biraz şaşırdık galiba? {targetColor} denesek?',
+  'Bu ton biraz iddialı oldu, {targetColor} daha yakın sanki!'
+ ],
+ overdone:[
+  'Ay, biraz fazla mı sürdük acaba? Hafifletsek mi?',
+  'Dur dur, kenarlara biraz taştı sanki!',
+  'Çok yoğun oldu, biraz dağıtsak ya da silgiyle toparlasak?',
+  'Hafif bir dokunuş yeterdi, biraz abarttık gibi!'
+ ],
+ erase:[
+  'Hah, temizleyip tekrar denemek iyi fikir!',
+  'Oh, şöyle bir toparlayalım, daha güzel olacak.',
+  'İnce bir düzeltme her zaman işe yarar!'
+ ],
+ blend:[
+  'Ohh, yumuşacık geçişler çok hoş oldu!',
+  'Dağıtınca ne kadar doğal durdu!',
+  'İşte profesyonel bir dokunuş!'
+ ],
+ almostDone:[
+  'Neredeyse hazırız! Aynada kendime bayıldım!',
+  'İsteklerimin hepsi tamam, harika bir iş çıkardın!',
+  'Son rötuşlar… kesinlikle yine geleceğim!'
+ ],
+ freestyle:[
+  'Tamamen senin hayal gücüne bırakıyorum!',
+  'Bugün cesur ve yepyeni bir tarz deneyelim mi?',
+  'Serbest çalışma zamanı, bakalım ortaya ne çıkacak!'
+ ]
+};
+
 export {
  faces, palette, lip, earth, product, products, requests, lids, crystals, irises,
  commissions, landmarks, castData, baseIndex, loadCast, visit, visitAt,
  order, hardness, looks, icons, icon, key, defaults,
- lightFilters, themes, costs, upgrades, hours, contracts
+ lightFilters, themes, costs, upgrades, hours, contracts, clientThoughts
 };

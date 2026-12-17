@@ -61,7 +61,7 @@ function hideGuide(){clearTimeout(timerGuide);if($('#guide').classList.contains(
 function showGuide(){
  if(station?.busy||station?.browsing)return;
  if(preview)toggleCompare();
- if(accessory())return toast(products[id].tip);
+ if(accessory()||id>=23)return toast(products[id].tip);
  if(eyesClosed&&[14,17].includes(id))setEyes(false);
  const g=$('#guide').getContext('2d'),image=g.createImageData(S,S),data=image.data,m=mask(id,config().mode);
  for(let i=0;i<m.length;i++){
@@ -90,7 +90,7 @@ function options(){
   if(layers[10]){modal('<h2>Saç modeli değişsin mi?</h2><p>Yeni modelde saç boyası temizlenir. Makyajın korunur.</p><button class="primary" id="change">Modeli değiştir</button>');$('#change').onclick=change}
   else change();
  });
- opts.insertAdjacentHTML('afterbegin','<details '+(id>=20?'open':'')+'><summary style="cursor:pointer">Cilt Bakımı · isteğe bağlı</summary><div class="choices" style="flex-wrap:wrap">'+products.slice(20).map((tool,i)=>'<button data-care="'+(20+i)+'" class="'+(id===20+i?'active':'')+'">'+tool.label+'</button>').join('')+'</div></details>');
+ opts.insertAdjacentHTML('afterbegin','<details '+(id>=20?'open':'')+'><summary style="cursor:pointer">Cilt Bakımı ve Kaş · isteğe bağlı</summary><div class="choices" style="flex-wrap:wrap">'+products.slice(20).map((tool,i)=>'<button data-care="'+(20+i)+'" class="'+(id===20+i?'active':'')+'">'+tool.label+'</button>').join('')+'</div></details>');
  $$('[data-care]').forEach(el=>el.onclick=()=>choose(+el.dataset.care));
  if(id<20&&!accessory())$('#paletteLab').onclick=()=>mixPanel();
  if(id<20&&!accessory())$('#options input[type=color]').onchange=e=>{s.hex=e.target.value;setErase(false);setBlend(false);options()};

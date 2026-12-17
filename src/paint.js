@@ -301,6 +301,48 @@ function accessories(){
 }
 let jewels;
 // Per-texel specular response and glitter for the angled WebGL view.
+// Store removal state alongside the paint layers so undo and reference previews isolate it.
+function strayHairs(){
+ if(layers.groom)return layers.groom;
+ const hairs=[],brow=mask(7,1);
+ for(const e of face.eye){
+  const dir=Math.sign(e[6]-e[0]);
+  for(let n=0;n<14;n++){
+   const x=Math.round(e[0]+(e[6]-e[0])*(n+.4)/14);
+   const bottom=n%3!==0,step=bottom?-1:1;
+   let y=Math.round(e[1])-(bottom?20:180);
+   for(let k=0;k<160&&brow[y*S+x]<85;k++)y+=step;
+   if(!(brow[y*S+x]>=85))continue;
+   hairs.push({x,y:y-step*(9+n*7%10),dx:-dir*(6+n%6),removed:false});
+  }
+ }
+ return layers.groom=hairs;
+}
+function drawBrows(x,y,w,h){
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+ ctx.strokeStyle='rgba(53,30,25,.72)';ctx.lineWidth=1.65;
+ for(const {x,y,dx,removed} of strayHairs()){
+  if(removed)continue;
+  ctx.beginPath();ctx.moveTo(x,y+3);ctx.quadraticCurveTo(x+dx*.3,y-2,x+dx,y-4);ctx.stroke();
+ }
+ ctx.restore();
+}
+let browWarning=false;
+function groom(a,p,q){
+ if(a.id===23&&painted)return;
+ const [x,y]=p,dx=q[0]-x,dy=q[1]-y;
+ const distance=h=>{
+  const t=clamp(((h.x-x)*dx+(h.y-y)*dy)/(dx*dx+dy*dy||1));
+  return Math.hypot(h.x-x-t*dx,h.y-y-t*dy);
+ };
+ const candidates=strayHairs().filter(h=>h.removed===!!a.erase&&distance(h)<a.r).sort((l,r)=>distance(l)-distance(r));
+ for(const h of candidates){
+  h.removed=!a.erase;painted=true;
+  if(a.id===23)break;
+ }
+ if(!a.erase&&mask(7,1)[Math.round(q[1])*S+Math.round(q[0])]>110)browWarning=painted=true;
+ if(painted)dirty=[0,0,S,S];
+}
 function render(x=0,y=0,w=S,h=S){
  const out=frame.data;
  for(let v=y;v<y+h;v++){
@@ -359,6 +401,7 @@ function render(x=0,y=0,w=S,h=S){
   }
  }
  ctx.putImageData(frame,0,0,x,y,w,h);
+ drawBrows(x,y,w,h);
  if(jewels&&!sculpture){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(jewels,0,0);ctx.restore()}
  if(preview&&!sculpture)ctx.putImageData(native,0,0,0,0,Math.floor(S*splitAt),S);
  sculpture?.paint();
@@ -377,6 +420,7 @@ function smoothSample(ink,r){
 }
 function beginStroke(action){
  const {id,mode,color}=action;
+ if(id>=23){browWarning=painted=false;dirty=null;return}
  if(!layers[id])layers[id]={ink:new Uint8ClampedArray(S*S*4),finish:new Uint8Array(S*S)};
  if(!action.erase&&!action.blend)layers[id].variant=mode;
  softInk=action.blend?smoothSample(layers[id].ink,action.r):null;
@@ -447,6 +491,7 @@ function pressureTip(a,i){
 function segment(a,p,q,i){
  a=pressureTip(a,i);
  p=remapStroke(a,p);q=remapStroke(a,q);
+ if(a.id>=23)return groom(a,p,q);
  if(a.freeDots)return placeDetails(a,p,q);
  line(a,...p,...q);
  if(a.sym){
@@ -744,6 +789,7 @@ function lookbook(){
 
 
 function analyzeStrokeReaction(a,completedNow=false){
+ if(a?.points&&a.id>=23)return {type:browWarning?'browStop':'browSafe',mood:browWarning?'warn':'happy',care:true};
  if(a?.points&&a.id>=20&&!a.erase&&!a.blend)return {type:['foam','rinse','hydrate'][a.id-20],mood:'happy',care:true};
  if(save.mode)return {type:'freestyle',mood:'happy'};
  if(!a)return null;

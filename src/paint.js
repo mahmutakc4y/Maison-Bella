@@ -138,7 +138,7 @@ function curve(e,t){
  const u=1-t;return [0,1].map(k=>u*u*u*e[k]+3*u*u*t*e[2+k]+3*u*t*t*e[4+k]+t*t*t*e[6+k]);
 }
 function lashes(c,e,side,mode){
- const count=[36,54,73][mode],dir=side?1:-1;
+ const count=[45,62,80][mode],dir=side?1:-1;
  let seed=21;
  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
  c.save();c.filter='blur(.48px)';
@@ -146,7 +146,11 @@ function lashes(c,e,side,mode){
   const t=((j+rand()*.94)/count)*.89,[x,y]=curve(e,t);
   const len=(10+14*rand()+mode*5.7)*(1-t*.59);
   const dx=dir*len*(1.18-1.77*t+rand()*.4),dy=(eyesClosed?1:-1)*len*(.34+1.05*Math.sin(t*3.14));
-  const spread=.76+rand()*1.08+mode*.41;
+  const spread=.65+rand()*.72+mode*.29;
+  // A translucent edge builds up around the tapered core on successive coats.
+  c.beginPath();c.moveTo(x,y);
+  c.quadraticCurveTo(x+dx*.69,y+dy*.11,x+dx*.91,y+dy*.76);
+  c.lineWidth=spread*2.7;c.globalAlpha=.16;c.stroke();
   c.beginPath();c.moveTo(x-spread,y+1);
   c.quadraticCurveTo(x+dx*.69-spread,y+dy*.09,x+dx,y+dy);
   c.quadraticCurveTo(x+dx*.69+spread,y+dy*.12,x+spread,y);
@@ -220,8 +224,9 @@ function mask(id,mode=0){
    c.globalCompositeOperation='destination-out';path(c,eye,1.7);
    c.globalCompositeOperation='source-over';
   }
-  if(id===5||id===6){
-   const width=id===6?3.4:[4,8,13][mode],wing=id===6?5:[5,32,47][mode];
+  if(id===6)lashes(c,e,side,mode);
+  if(id===5){
+   const width=[4,8,13][mode],wing=[5,32,47][mode];
    let d=top+' L'+e[6]+' '+(e[7]-1);
    for(let i=50;i>=0;i--){
     const t=i/50,[a,b]=curve(e,t);
@@ -229,7 +234,6 @@ function mask(id,mode=0){
    }
    d+=' Q'+(x+dir*wing*.6)+' '+(y-width*.7)+' '+(x+dir*wing)+' '+(y-wing*.62)+' Q'+(x+dir*wing*.6)+' '+(y+3)+' '+x+' '+(y+2)+'Z';
    path(c,d,.8);
-   if(id===6)lashes(c,e,side,mode);
   }
   if(id===7)path(c,f.brow[side],mode?3:6);
  }
@@ -425,7 +429,7 @@ function beginStroke(action){
  if(!action.erase&&!action.blend)layers[id].variant=mode;
  softInk=action.blend?smoothSample(layers[id].ink,action.r):null;
  stampTravel=0;stampIndex=0;
- strokeMask=!action.freeDots&&!action.erase&&!action.blend&&(id>=20||action.lock||[10,13,14,16,17,18].includes(id))?mask(id,mode):null;
+ strokeMask=!action.freeDots&&!action.erase&&!action.blend&&(id===6||id>=20||action.lock||[10,13,14,16,17,18].includes(id))?mask(id,mode):null;
  brushColor=rgb(action.hex||products[id].colors[color].hex);coverage.fill(0);painted=false;dirty=null;
 }
 // A stable per-stroke grain keeps the spray pattern intact across undo, reopen and replay.
@@ -450,7 +454,21 @@ function line(a,x,y,u,v){
  const hx=dx*cs+dy*sn,hy=(dy*cs-dx*sn)*aspect,norm=flat?hx*hx+hy*hy:len;
  const strength=erase?255:flow*2.55;
  for(let j=top;j<bottom;j++)for(let k=left;k<right;k++){
-  const i=j*S+k,lim=strokeMask?strokeMask[i]:255;
+  const i=j*S+k;
+  let lim=strokeMask?strokeMask[i]:255;
+  if(id===6&&strokeMask){
+   if(lim)lim=Math.min(255,lim+ink[i*4+3]*.85);
+   else if(!eyesClosed){
+    // Only a wand crossing onto the lid transfers pigment between lashes.
+    const t=len?clamp(((k-x)*dx+(j-y)*dy)/len):0;
+    const cx=x+t*dx,cy=y+t*dy,e=face.eye[+(cx>face.axis)];
+    const along=(cx-e[0])/(e[6]-e[0]);
+    if(along>=0&&along<=1&&Math.abs(j-cy)<6&&Math.abs(k-cx)<14){
+     const offset=curve(e,along)[1]-cy;
+     if(offset>13&&offset<54)lim=32*clamp(1-Math.hypot((k-cx)/14,(j-cy)/6));
+    }
+   }
+  }
   if(!lim)continue;
   const px=flat?(k-x)*cs+(j-y)*sn:k-x,py=flat?((j-y)*cs-(k-x)*sn)*aspect:j-y;
   const f=norm?clamp((px*hx+py*hy)/norm):0;
@@ -537,7 +555,7 @@ function evaluate(id,color){
  if(id===19)return clip&&clip[0]===color?1:0;
  if(id===11)return jewel&&jewel[0]===color?1:0;
  if(!layers[id])return 0;
- const m=mask(id,[13,16,18].includes(id)?layers[id].variant||0:0),ink=layers[id].ink,ref=rgb(products[id].colors[color].hex);
+ const m=mask(id,[6,13,16,18].includes(id)?layers[id].variant||0:0),ink=layers[id].ink,ref=rgb(products[id].colors[color].hex);
  let total=0,good=0,outside=0;
  const decorative=[13,16,18].includes(id),sides=[0,0];
  let stray=0;

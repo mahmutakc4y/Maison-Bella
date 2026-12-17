@@ -1351,16 +1351,17 @@ function interior(T,room,h,refit){
  const wood=refit?0x854747:0x665347,porcelain=refit?0xffedcf:0xc2bbaa;
  const back=group(inner,0,0,3.04);back.rotation.y=Math.PI;
  const right=group(inner,4.53,0,0);right.rotation.y=-Math.PI/2;
+ const mirrorArch=o=>o.traverse(n=>n.layers.enable(1));
  // Leave a 1.7 m opening centred at world x = .65.
  for(const [p,w] of [[group(back,2.395),4.39],[group(back,-3.045),3.09],[right,6.18]]){
-  box(p,0,1.78,0,w,3.56,.17,finishes.wall(refit));
-  box(p,0,.43,.1,w,.86,.065,wood);box(p,0,.88,.15,w,.06,.08,metal);
-  box(p,0,3.48,.11,w,.14,.13,wood);
-  for(let j=-w/2;j<w/2;j+=.48)box(p,j,.43,.134,.03,.84,.04,refit?metal:dark);
+  mirrorArch(box(p,0,1.78,0,w,3.56,.17,finishes.wall(refit)));
+  mirrorArch(box(p,0,.43,.1,w,.86,.065,wood));mirrorArch(box(p,0,.88,.15,w,.06,.08,metal));
+  mirrorArch(box(p,0,3.48,.11,w,.14,.13,wood));
+  for(let j=-w/2;j<w/2;j+=.48)mirrorArch(box(p,j,.43,.134,.03,.84,.04,refit?metal:dark));
  }
- box(inner,0,3.63,0,9.2,.16,6.18,refit?0xe7d8c0:0xb4a691);
+ mirrorArch(box(inner,0,3.63,0,9.2,.16,6.18,refit?0xe7d8c0:0xb4a691));
  for(let n of [-1,1]){
-  rod(inner,n*2.11,3.52,.23,.412,.064,metal);rod(inner,n*2.11,3.47,.23,.381,.058,glow())
+  mirrorArch(rod(inner,n*2.11,3.52,.23,.412,.064,metal));mirrorArch(rod(inner,n*2.11,3.47,.23,.381,.058,glow()))
  }
  // Storage, folded towels and a ceramic shampoo basin.
  const wash=group(back,2.56,0,.16);wash.userData.use='room';
@@ -1407,11 +1408,11 @@ function interior(T,room,h,refit){
 }
 
 // Render the polished mirror through an off-axis frustum matching its aperture.
-// 512x512 (pixelRatio 1), smooth every-frame updates while in camera frustum,
-// shadow-free pass with full salon architecture and warm background preserved.
+// Uses THREE.Layers (Layer 1 only) at 256x320 without shadows for smooth 60 FPS reflections.
 function salonMirror(T,renderer,scene){
  const camera=new T.PerspectiveCamera();
- const target=new T.WebGLRenderTarget(512,512,{
+ camera.layers.set(1);
+ const target=new T.WebGLRenderTarget(256,320,{
   minFilter:T.LinearFilter,magFilter:T.LinearFilter,
   generateMipmaps:false,depthBuffer:true,stencilBuffer:false
  });
@@ -1436,12 +1437,7 @@ function salonMirror(T,renderer,scene){
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   const prevShadows=renderer.shadowMap.enabled,prevAuto=renderer.shadowMap.autoUpdate;
   const prevBg=scene.background;
-  const hidden=[];
-  if(opts.cull)for(const o of opts.cull){
-   if(o&&o.visible){o.visible=false;hidden.push(o)}
-  }
   opts.before?.();
-  panel.visible=false;
   renderer.shadowMap.enabled=false;
   renderer.shadowMap.autoUpdate=false;
   if(!scene.background)scene.background=backdrop;
@@ -1455,8 +1451,6 @@ function salonMirror(T,renderer,scene){
    renderer.shadowMap.enabled=prevShadows;
    renderer.shadowMap.autoUpdate=prevAuto;
    scene.background=prevBg;
-   panel.visible=true;
-   for(const o of hidden)o.visible=true;
    opts.after?.();
   }
   return true
@@ -1527,8 +1521,8 @@ function makeRoom(host){
  const canvas=renderer.domElement;canvas.hidden=false;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  host.append(renderer.domElement);
- const hemi=new T.HemisphereLight(0xfff4dd,0xb7a1ad,1.85);scene.add(hemi);
- const sun=new T.DirectionalLight(0xffe4c0,2.25);sun.position.set(4,9,5);sun.castShadow=true;
+ const hemi=new T.HemisphereLight(0xfff4dd,0xb7a1ad,1.85);hemi.layers.enable(1);scene.add(hemi);
+ const sun=new T.DirectionalLight(0xffe4c0,2.25);sun.position.set(4,9,5);sun.castShadow=true;sun.layers.enable(1);
  Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:.1,far:28});
  sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.018;scene.add(sun);
  const finishes=salonMaterials(T);
@@ -1698,7 +1692,7 @@ function makeRoom(host){
   for(const s of [-1,1])box(body,s*.112,1.306,.087,.035,.154,.023,apron).rotation.x=-.54;
   box(body,0,1.065,.185,.332,.026,.014,metal);
   label(body,'BELLA',0,1.204,.146,.18,.054,'#31202a','#ffe1ae','Georgia',256);
-  body.traverse(o=>o.castShadow=false);
+  body.traverse(o=>{o.castShadow=false;o.layers.enable(1)});
   return body
  }
  function previewAvatar(target){
@@ -1717,9 +1711,7 @@ function makeRoom(host){
  }
  function reflection(view){
   const panel=room.userData.mirror;
-  const cull=room.userData.mirrorCull?room.userData.mirrorCull.concat(contents||[]):contents?[contents]:null;
   reflect(view,panel,tour.enabled,{
-   cull,
    before(){
     avatar??=makeAvatar();
     tour.placeAvatar(avatar);
@@ -2065,8 +2057,7 @@ function makeRoom(host){
    box(p,0,1.78,3.9,3,3.56,.13,key==='wash'?0x648780:rose);
    const chair=(u,z,yaw,model='chairCushion')=>{
     const seat=decorModel(p,{key:model,path:'assets/models/furniture/'+model+'.glb',height:.91});
-    seat.position.set(u,0,z);seat.rotation.y=yaw;
-    room.userData.mirrorCull.push(seat)
+    seat.position.set(u,0,z);seat.rotation.y=yaw
    };
    if(key==='lounge'){
     for(const s of [-1,1]){
@@ -2097,9 +2088,7 @@ function makeRoom(host){
     box(p,.67,1.83,3.71,1.25,1.3,.04,finishes.glass(true));
     rod(p,.93,1.21,3.49,.032,.35,dark);
     rod(p,.93,1.39,3.49,.09,.34,rose,.05).rotation.z=Math.PI/2;
-    const washBottles=group(p);
-    for(let i=0;i<3;i++)rod(washBottles,.2+i*.14,1.16,3.51,.057,.27,[white,rose,metal][i]);
-    room.userData.mirrorCull.push(washBottles)
+    for(let i=0;i<3;i++)rod(p,.2+i*.14,1.16,3.51,.057,.27,[white,rose,metal][i])
    }else{
     box(p,0,.78,2,.74,.09,1.31,white);
     for(const s of [-1,1]){
@@ -2112,15 +2101,13 @@ function makeRoom(host){
     box(p,0,.97,2.11,.28,.016,.01,new T.MeshBasicMaterial({color:0xbc96ff}));
     box(p,0,.965,2.28,.34,.025,.28,new T.MeshBasicMaterial({color:0xd8afff}));
     oval(p,0,.85,1.72,.3,.07,.12,0xe4a293);
-    const nailBottles=group(p);
     for(const y of [1.36,1.89]){
      box(p,0,y,3.72,2.2,.055,.22,metal);
      for(let i=-4;i<=4;i++){
-      rod(nailBottles,i*.23,y+.1,3.71,.063,.15,[0xf19189,white,0x702448,0xcf344a,0xb099db][(i+4+(y>1.5?2:0))%5]);
-      rod(nailBottles,i*.23,y+.24,3.71,.036,.13,dark)
+      rod(p,i*.23,y+.1,3.71,.063,.15,[0xf19189,white,0x702448,0xcf344a,0xb099db][(i+4+(y>1.5?2:0))%5]);
+      rod(p,i*.23,y+.24,3.71,.036,.13,dark)
      }
     }
-    room.userData.mirrorCull.push(nailBottles)
    }
   }
  }
@@ -2145,19 +2132,20 @@ function makeRoom(host){
  }
  function build(){
   if(room?.userData.mirror)reflect(camera,room.userData.mirror,false);reflect.reset();
-  companions.clear();dispose(room);room=group(scene);room.userData.mirrorCull=[];
+  companions.clear();dispose(room);room=group(scene);
+  const mirrorArch=o=>{o.traverse(n=>n.layers.enable(1));return o};
   const fixed=save.shop.floor,refit=save.shop.walls,pro=save.shop.chair,vanity=save.shop.mirror;
   let seed=52;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const plaster=refit?0xe5b4a5:0xb3a18b,trim=refit?0x633438:0x524941;
-  box(room,0,-.22,0,9.2,.39,6.2,dark);
-  const boards=mesh(room,new T.PlaneGeometry(9.16,6.16),finishes.boards(fixed),0,.002,0);
+  mirrorArch(box(room,0,-.22,0,9.2,.39,6.2,dark));
+  const boards=mirrorArch(mesh(room,new T.PlaneGeometry(9.16,6.16),finishes.boards(fixed),0,.002,0));
   boards.rotation.x=-Math.PI/2;
-  box(room,0,1.78,-3.04,9.18,3.56,.17,finishes.wall(refit));
-  box(room,-4.53,1.78,-1.55,.16,3.56,3.1,plaster);box(room,-4.53,1.78,2.25,.16,3.56,1.5,plaster);
-  box(room,-4.53,3,.75,.16,1.12,1.56,plaster);
-  box(room,0,.43,-2.939,9,.86,.06,trim);box(room,0,.88,-2.89,9,.065,.08,metal);
-  for(let x=-4.4;x<4.5;x+=.48)box(room,x,.43,-2.9,.035,.82,.06,refit?metal:dark);
-  box(room,0,3.54,-3,9.24,.14,.22,trim);box(room,-4.52,3.54,0,.21,.14,6.1,trim);
+  mirrorArch(box(room,0,1.78,-3.04,9.18,3.56,.17,finishes.wall(refit)));
+  mirrorArch(box(room,-4.53,1.78,-1.55,.16,3.56,3.1,plaster));mirrorArch(box(room,-4.53,1.78,2.25,.16,3.56,1.5,plaster));
+  mirrorArch(box(room,-4.53,3,.75,.16,1.12,1.56,plaster));
+  mirrorArch(box(room,0,.43,-2.939,9,.86,.06,trim));mirrorArch(box(room,0,.88,-2.89,9,.065,.08,metal));
+  for(let x=-4.4;x<4.5;x+=.48)mirrorArch(box(room,x,.43,-2.9,.035,.82,.06,refit?metal:dark));
+  mirrorArch(box(room,0,3.54,-3,9.24,.14,.22,trim));mirrorArch(box(room,-4.52,3.54,0,.21,.14,6.1,trim));
   room.userData.panes=[];
   for(let x of [-3.18,3.28]){
    box(room,x,2,-2.904,1.48,2,.09,dark);
@@ -2165,20 +2153,20 @@ function makeRoom(host){
    box(room,x,2,-2.78,.05,1.9,.05,oak);box(room,x,2.23,-2.78,1.42,.05,.05,oak);box(room,x,1,-2.77,1.64,.085,.35,white);
   }
   label(room,save.sign||'Maison Bella',0,3.14,-2.91,3.55,.55,refit?'#582937':'#493932','#ffe0ad').userData.use='sign';
-  for(let z of [-.04,1.54])box(room,-4.48,1.24,z,.22,2.48,.1,dark);
-  box(room,-4.48,2.48,.75,.22,.11,1.68,dark);
+  for(let z of [-.04,1.54])mirrorArch(box(room,-4.48,1.24,z,.22,2.48,.1,dark));
+  mirrorArch(box(room,-4.48,2.48,.75,.22,.11,1.68,dark));
   door=group(room,-4.49,0,0);
   box(door,1.48/2,1.22,0,1.48,2.42,.09,refit?0x7a4148:0x375552);
   box(door,.74,1.55,.06,1.22,1.4,.064,0x9eafb0);
   box(door,.74,1.55,-.06,1.22,1.4,.064,0x9eafb0);
   oval(door,1.32,1,.135,.058,.058,.058,metal);oval(door,1.32,1,-.135,.058,.058,.058,metal);
   label(door,'AÇIK',.74,1.54,-.12,.73,.28,'#673442','#ffe9c5').rotation.y=Math.PI;
-  door.rotation.y=-Math.PI/2;
-  box(room,-5,.001,.75,1,.04,1.63,0x564e49);
-  box(room,-3.66,.018,.75,1.38,.028,1.58,refit?0x803b43:0x524231);
+  door.rotation.y=-Math.PI/2;mirrorArch(door);
+  mirrorArch(box(room,-5,.001,.75,1,.04,1.63,0x564e49));
+  mirrorArch(box(room,-3.66,.018,.75,1.38,.028,1.58,refit?0x803b43:0x524231));
   for(let section of [[-1.51,2.91],[2.234,1.431]]){
-   box(room,-4.431,.415,section[0],.059,.83,section[1],trim);
-   box(room,-4.397,.875,section[0],.079,.061,section[1],metal);
+   mirrorArch(box(room,-4.431,.415,section[0],.059,.83,section[1],trim));
+   mirrorArch(box(room,-4.397,.875,section[0],.079,.061,section[1],metal));
   }
   for(let k=0;k<2;k++){
    const frame=group(room,-4.423,2.13,-.79-1.201*k);frame.rotation.y=Math.PI/2;
@@ -2211,12 +2199,10 @@ function makeRoom(host){
    for(let i=0;i<6;i++)for(let x of [-1.22,1.22])oval(room,x,1.32+i*.249,-2.63,.067,.067,.067,glow());
    for(let i=-4;i<5;i++)oval(room,i*.248,2.73,-2.63,.06,.06,.06,glow());
   }
-  const bottles=group(room);bottles.userData.use='tools';
   for(let j=0;j<(save.shop.tools?14:5);j++){
    const x=(j%2?-1:1)*(.78+rand()*.85),h=.13+rand()*.25,z=-2.1-rand()*.45;
-   rod(bottles,x,1.01+h*.5,z,.06,h,[0xffded1,0xb14553,0x495c4a,0xc88c65][j%4]);rod(bottles,x,1.05+h,z,.045,.08,metal);
+   rod(room,x,1.01+h*.5,z,.06,h,[0xffded1,0xb14553,0x495c4a,0xc88c65][j%4]);rod(room,x,1.05+h,z,.045,.08,metal);
   }
-  room.userData.mirrorCull.push(bottles);
   for(let obj of room.children)if(obj.position.z< -1.90&&obj.position.y>0&&obj.position.y<1.35&&Math.abs(obj.position.x)<1.91&&!obj.userData.use&&obj.geometry?.parameters?.width<4)obj.userData.use='tools';
   const chair=group(room,0,0,-.47);
   room.userData.chair=chair;
@@ -2300,14 +2286,14 @@ function makeRoom(host){
     oval(a,.13,.36,0,.1,.32+rand()*.32,.045,[0x54743c,0x435c3a,0x416548][i%3]).rotation.z=-rand()*.89;
    }
   }
-  if(fixed){box(room,0,.018,.04,3.71,.02,2.76,0xe4b980);mesh(room,new T.PlaneGeometry(3.63,2.68),finishes.carpet(),0,.032,.04).rotation.x=-Math.PI/2}
+  if(fixed){mirrorArch(box(room,0,.018,.04,3.71,.02,2.76,0xe4b980));mirrorArch(mesh(room,new T.PlaneGeometry(3.63,2.68),finishes.carpet(),0,.032,.04)).rotation.x=-Math.PI/2}
   if(save.shop.tools){
    box(room,-1.27,.54,-.48,.56,.82,.54,0x303237).userData.use='tools';
    for(let y of [.23,.63,.97])box(room,-1.27,y,-.48,.612,.067,.593,metal);
    for(let i=0;i<5;i++)rod(room,-1.45+i*.086,1.139,-.49,.029,.29,dark)
   }
   if(save.shop.edges){
-   const contour=group(room,-.46,1.015,-2.19);room.userData.mirrorCull.push(contour);
+   const contour=group(room,-.46,1.015,-2.19);
    rod(contour,0,.094,0,.084,.182,metal);
    for(let j=0;j<6;j++){
     const pencil=group(contour,0,.05,0);
@@ -2317,7 +2303,7 @@ function makeRoom(host){
    }
   }
   if(save.shop.slant){
-   const kit=group(room,.498,1.01,-2.284);room.userData.mirrorCull.push(kit);
+   const kit=group(room,.498,1.01,-2.284);
    box(kit,0,.03,0,.36,.053,.2,metal);
    for(let j=-1;j<=1;j++){
     const brush=group(kit,j*.103,.045,0);
@@ -2348,7 +2334,7 @@ function makeRoom(host){
    rod(fixture,0,.093,.26,.117,.235,refit?white:0xdeab77,.207);
    rod(fixture,0,-.022,.26,.21,.024,metal);
    oval(fixture,0,-.032,.26,.098,.079,.098,glow());
-   const lamp=new T.PointLight(0xffbb73,1,3.1,1.3);lamp.position.set(0,-.18,.44);
+   const lamp=new T.PointLight(0xffbb73,1,3.1,1.3);lamp.position.set(0,-.18,.44);lamp.layers.enable(1);
    fixture.add(lamp);room.userData.sconces.push(lamp)
   }
   room.userData.inner=interior(T,room,{group,box,rod,oval,mesh,label,finishes,metal,dark,white,oak,glow},refit);
@@ -2361,7 +2347,6 @@ function makeRoom(host){
    const piece=decorModel(room,item);
    piece.position.set(item.x,.005,item.z);piece.rotation.y=item.yaw||0;
    piece.userData.use='decor';
-   if(item.z>2&&item.key!=='lampRoundFloor')room.userData.mirrorCull.push(piece);
   }
   furnishPrestige(T,room,{box,rod,group,label,metal,dark,white,oval});
   syncPets();tour.fix();lightHour();resize()

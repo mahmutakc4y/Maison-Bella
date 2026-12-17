@@ -1407,26 +1407,84 @@ function interior(T,room,h,refit){
 }
 
 // Render the polished mirror through an off-axis frustum matching its aperture.
+// Low-res (320x208, pixelRatio 1), throttled (~15-18 FPS / every 3rd frame), shadow-free,
+// and paused when out of range (>4.5 m), facing away, or idle in the avatar editor.
 function salonMirror(T,renderer,scene){
- const camera=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,416);
+ const camera=new T.PerspectiveCamera();
+ const target=new T.WebGLRenderTarget(320,208,{
+  minFilter:T.LinearFilter,magFilter:T.LinearFilter,
+  generateMipmaps:false,depthBuffer:true,stencilBuffer:false
+ });
  target.texture.repeat.x=-1;target.texture.offset.x=1;
  const material=new T.MeshBasicMaterial({map:target.texture,color:0xdce3de});
- return (eye,panel,visible)=>{
+ const frustum=new T.Frustum(),projScreen=new T.Matrix4();
+ const camDir=new T.Vector3(),toMirror=new T.Vector3();
+ const lastPos=new T.Vector3(),lastDir=new T.Vector3();
+ let hasFrame=false,frameSkip=0,lastUpdate=0,dirty=true;
+ const MAX_DIST=4.5,FRAME_SKIP=3,MIN_MS=55;
+ function update(eye,panel,active,opts={}){
   if(!panel.userData.glass)panel.userData.glass=panel.material;
-  if(!visible){panel.material=panel.userData.glass;return}
-  panel.material=material;
+  if(!active){panel.material=panel.userData.glass;return false}
   const {x,y,z}=eye.position,mz=panel.position.z+.03,depth=z-mz;
-  if(depth<.01)return;
-  camera.position.set(x,y,mz-depth);camera.rotation.y=Math.PI;
-  camera.projectionMatrix.makePerspective(x-1.17,x+1.17,2.695-y,1.175-y,depth+.002,30);
-  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-  panel.visible=false;
-  try{
-   renderer.setRenderTarget(target);renderer.render(scene,camera)
-  }finally{
-   renderer.setRenderTarget(null);panel.visible=true
+  const dist=eye.position.distanceTo(panel.position);
+  if(depth<.01||dist>MAX_DIST){
+   panel.material=panel.userData.glass;return false
   }
+  eye.getWorldDirection(camDir);
+  toMirror.subVectors(panel.position,eye.position).normalize();
+  const facing=camDir.dot(toMirror)>.12;
+  const inView=facing&&frustum.setFromProjectionMatrix(
+   projScreen.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+  ).intersectsObject(panel);
+  if(!inView){
+   panel.material=hasFrame?material:panel.userData.glass;return false
+  }
+  const camMoved=!hasFrame||lastPos.distanceToSquared(eye.position)>1e-5||lastDir.dot(camDir)<.9998;
+  const now=performance.now();
+  let shouldRender=false;
+  if(opts.onDemand){
+   shouldRender=dirty||camMoved;
+  }else if(!hasFrame||dirty){
+   shouldRender=true;
+  }else{
+   frameSkip++;
+   if(frameSkip>=FRAME_SKIP&&now-lastUpdate>=MIN_MS)shouldRender=true;
+  }
+  if(!shouldRender){
+   panel.material=hasFrame?material:panel.userData.glass;return false
+  }
+  frameSkip=0;lastUpdate=now;dirty=false;
+  lastPos.copy(eye.position);lastDir.copy(camDir);
+  camera.position.set(x,y,mz-depth);camera.rotation.y=Math.PI;
+  camera.projectionMatrix.makePerspective(x-1.17,x+1.17,2.695-y,1.175-y,depth+.002,11);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  const prevShadows=renderer.shadowMap.enabled,prevAuto=renderer.shadowMap.autoUpdate;
+  const hidden=[];
+  if(opts.cull)for(const o of opts.cull){
+   if(o&&o.visible){o.visible=false;hidden.push(o)}
+  }
+  opts.before?.();
+  panel.visible=false;
+  renderer.shadowMap.enabled=false;
+  renderer.shadowMap.autoUpdate=false;
+  try{
+   renderer.setRenderTarget(target);
+   renderer.render(scene,camera);
+   hasFrame=true;
+   panel.material=material;
+  }finally{
+   renderer.setRenderTarget(null);
+   renderer.shadowMap.enabled=prevShadows;
+   renderer.shadowMap.autoUpdate=prevAuto;
+   panel.visible=true;
+   for(const o of hidden)o.visible=true;
+   opts.after?.();
+  }
+  return true
  }
+ update.invalidate=()=>{dirty=true};
+ update.reset=()=>{dirty=true;hasFrame=false;frameSkip=0};
+ return update
 }
 
 // Rigged dogs provide clips. Static meshes use a short alternating stride
@@ -1676,21 +1734,26 @@ function makeRoom(host){
    target.getContext('2d').drawImage(canvas,0,canvas.height-side,side,side,0,0,target.width,target.height)
   }finally{
    renderer.setViewport(0,0,canvas.width,canvas.height);
-   scene.add(avatar);avatar.visible=false;draw()
+   scene.add(avatar);avatar.visible=false;reflect.invalidate();draw()
   }
  }
- const mirrorFrustum=new T.Frustum(),viewMatrix=new T.Matrix4();
  function reflection(view){
   const panel=room.userData.mirror;
-  const near=view.position.distanceTo(panel.position)<3.6;
-  const visible=tour.enabled&&(near||save.shop.mirror)&&
-   mirrorFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)).intersectsObject(panel);
-  if(visible){
-   avatar??=makeAvatar();
-   tour.placeAvatar(avatar);avatar.visible=true
-  }
-  try{reflect(view,panel,visible)}
-  finally{if(avatar)avatar.visible=false}
+  const dist=view.position.distanceTo(panel.position);
+  const active=tour.enabled&&dist<=4.5&&(dist<3.6||save.shop.mirror);
+  const cull=room.userData.farRooms?room.userData.farRooms.concat(contents||[]):contents?[contents]:null;
+  reflect(view,panel,active,{
+   onDemand:dialog.open&&!!$('#avatarEditor'),
+   cull,
+   before(){
+    avatar??=makeAvatar();
+    tour.placeAvatar(avatar);
+    avatar.visible=true;
+   },
+   after(){
+    if(avatar)avatar.visible=false;
+   }
+  });
  }
  const reflect=salonMirror(T,renderer,scene);
  function draw(){
@@ -1988,6 +2051,7 @@ function makeRoom(host){
  function annex(inner){
   const wing=group(inner),rose=0x924059,cream=0xf3dac3;
   room.userData.wing=wing;
+  room.userData.farRooms=[];
   function portal(parent,x,z,title,open){
    const frame=group(parent,x,0,z);frame.rotation.y=Math.PI;
    frame.userData.use='rooms';
@@ -2023,6 +2087,7 @@ function makeRoom(host){
    if(!open)continue;
    const p=group(wing,x,0,5.1);
    p.name=key;
+   room.userData.farRooms.push(p);
    finish(p,3,3.9,1.95,cream);
    box(p,0,1.78,3.9,3,3.56,.13,key==='wash'?0x648780:rose);
    const chair=(u,z,yaw,model='chairCushion')=>{
@@ -2101,7 +2166,7 @@ function makeRoom(host){
   return p
  }
  function build(){
-  if(room?.userData.mirror)reflect(camera,room.userData.mirror,false);
+  if(room?.userData.mirror)reflect(camera,room.userData.mirror,false);reflect.reset();
   companions.clear();dispose(room);room=group(scene);
   const fixed=save.shop.floor,refit=save.shop.walls,pro=save.shop.chair,vanity=save.shop.mirror;
   let seed=52;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -2330,7 +2395,8 @@ function makeRoom(host){
   sun.position.set([4,2,-2,-4,-2][t],[9,11,10,7,7][t],[5,4,4,4,5][t]);
   sun.intensity=[2.25,2.31,2.35,2.07,1.18][t];
   for(const s of room.userData.sconces)s.intensity=[.56,.18,.18,1.18,3.9][t];
-  for(const pane of room.userData.panes)pane.material=finishes.street(pane.position.x,t)
+  for(const pane of room.userData.panes)pane.material=finishes.street(pane.position.x,t);
+  reflect.invalidate()
  }
  function createGuest(index,who=visitor()){
   dispose(person);guest=index;

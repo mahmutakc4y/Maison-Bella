@@ -14,7 +14,7 @@ import {
 import { toolsUI, hideGuide, showGuide, tipParams, toast, settingsPanel } from './ui.js';
 import {
  save, levels, id, config, accessory, sym, lock, erase, blend,
- setErase, setBlend, walking, commit, historyStep, persist, enterRoom
+ setErase, setBlend, walking, commit, historyStep, persist, enterRoom, shopRoom
 } from './main.js';
 
 let scale=1,tx=0,ty=0,unit=1,current=null,pan=false,space=false,drag=null,raf,points=new Map(),pinch;
@@ -129,7 +129,7 @@ function createTour(T,host,redraw,hit,activate){
  camera.rotation.order='YXZ';
  let enabled=false,yaw=0,pitch=-.13,x=0,z=2.37,frame=0,previous=0,distance=0;
  const keys=new Set(),movement=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
- const canMove=()=>enabled&&!walking&&!dialog.open&&!$('#shop').hidden;
+ const canMove=()=>enabled&&!walking&&!dialog.open&&!$('#shop').hidden&&!shopRoom?.isWindowView?.();
  function resize(){
   camera.aspect=host.clientWidth/host.clientHeight||1;
   camera.fov=camera.aspect<.82?82:67;camera.updateProjectionMatrix();position()
@@ -171,10 +171,16 @@ function createTour(T,host,redraw,hit,activate){
  }
  window.addEventListener('keydown',e=>{
   if(dialog.open||$('#shop').hidden||walking||e.altKey||e.metaKey||e.ctrlKey)return;
-  if(!e.repeat&&e.code==='KeyV')return toggle();
+  if(!e.repeat&&e.code==='KeyV'){
+   if(shopRoom?.isWindowView?.())shopRoom.closeWindowView();
+   return toggle();
+  }
   if(!enabled)return;
-  if(e.code==='KeyF'&&!e.repeat)return activate(hit({clientX:innerWidth/2,clientY:innerHeight/2}));
-  if(movement.includes(e.code)){e.preventDefault();down(e.code)}
+  if(e.code==='KeyF'&&!e.repeat){
+   if(shopRoom?.closeWindowView?.())return;
+   return activate(hit({clientX:host.clientWidth/2,clientY:host.clientHeight/2}));
+  }
+  if(movement.includes(e.code)){if(shopRoom?.isWindowView?.())return;e.preventDefault();down(e.code)}
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clear);
  for(const button of $$('#walkPad button')){
@@ -388,6 +394,7 @@ document.onkeydown=e=>{
   if(!$('#shop').hidden){
    e.preventDefault();
    if(walking){$('#skip').click();return}
+   if(shopRoom?.closeWindowView?.())return;
    if($('#shop').classList.contains('inside')){$('#tour').click();return}
    settingsPanel();
    return;

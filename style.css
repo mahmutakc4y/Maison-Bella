@@ -567,6 +567,23 @@ body[data-ready] #loading{display:none}
  #brief.open #photoWish img{height:30dvh}
 }
 #shop:has(#service) > :is(.storetop,.storebottom,#tourHelp,#walkPad,#cross,#overObject){display:none}
+dialog:has(#petCard){width:min(390px,94vw)}
+#petCard progress{width:100%;accent-color:#efb279;height:10px}
+#petCard .actions button{flex:1;padding:10px 6px}
+#petRelease{font-size:13px;margin:16px auto 0;color:var(--muted)}
+dialog:has(#practiceMenu){width:min(392px,94vw)}
+#practiceMenu,#brief:has(.modelPicker){text-align:center}
+#practiceMenu h2{margin:8px 0 18px}
+#practiceMenu .secondary{display:flex;width:100%;margin-top:8px;gap:12px;padding:13px 18px;justify-content:flex-start}
+#practiceMenu .secondary svg:last-child{margin-left:auto}
+.modelPicker{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:14px auto;max-width:270px}
+.modelPicker img{width:48%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 0 5px #ffc99612}
+.modelPicker button{border-radius:50%;width:36px;height:36px;background:#fff1;border:1px solid var(--line);color:var(--gold)}
+#brief:has(.modelPicker) #randomGuest{width:100%;margin-top:10px}
+#serviceStore[hidden]{display:none}
+#service .serviceTop:has(#serviceStore[hidden]){justify-content:center}
+#service .serviceTop:has(#serviceStore[hidden]) button{position:absolute;left:10px}
+@media(max-width:520px){#service .serviceTop:has(#serviceStore[hidden]){padding-left:100px}}
 #service,#serviceSurface{position:absolute;inset:0;touch-action:none}
 #service{z-index:20;pointer-events:auto}
 #serviceSurface{cursor:crosshair}

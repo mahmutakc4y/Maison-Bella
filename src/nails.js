@@ -86,7 +86,7 @@ export function nailService({state:s,order,view:v,say,choices,button,stage,refre
   }else{
    if(t.color===s.color&&t.finish===s.finish||!spend('polish',1))return;
    t.color=s.color;t.finish=s.finish;
-   say(t.color===order.color&&t.finish===order.finish?'Renk ve bitiş tam istediğim gibi!':'Renk ve bitişe bir daha bakalım.')
+   say(order.practice?'Dilersen taş da ekleyebilirsin.':t.color===order.color&&t.finish===order.finish?'Renk ve bitiş tam istediğim gibi!':'Renk ve bitişe bir daha bakalım.')
   }
   hide();const item=filing?file:tool==='Aseton'?cotton:brush;
   const position=tips[i].root.getWorldPosition(new T.Vector3());
@@ -172,7 +172,7 @@ export function nailService({state:s,order,view:v,say,choices,button,stage,refre
    if(s.step===2)v.cameraAt([3.6,.978,7.1],[3.15,.889,7.1],54);
    else v.cameraAt([3.06,1.29,7.1],[2.924,.87,7.1],48)
   });
-  say('Tırnak uçlarımı '+shapes[order.shape].toLocaleLowerCase('tr')+' törpüler misin?')
+  say(order.practice?'Şekli, rengi ve bitişi sen seç.':'Tırnak uçlarımı '+shapes[order.shape].toLocaleLowerCase('tr')+' törpüler misin?')
  },stop(){cancelAnimationFrame(frame);plates.forEach(g=>g.dispose())},
  score:()=>s.tips.reduce((sum,t)=>sum+2+2*(t.shape===order.shape)+3*(t.color===order.color)+2*(t.finish===order.finish)+(t.spill==null?1:-1),0)}
 }

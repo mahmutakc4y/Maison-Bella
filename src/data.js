@@ -683,6 +683,11 @@ export const furniture=[
 ].map(item=>({...item,path:'assets/models/furniture/'+item.key+'.glb'}));
 
 // Neck position and radius in fractions of standing height, facing +Z.
+export const petCritical=20;
+export function petFullness(state,now=Date.now()){
+ const elapsed=Math.max(0,now-state.fedAt);
+ return Math.max(0,Math.min(100,state.fullness-Math.floor(elapsed/300000)))
+}
 export const pets=[
  {key:'ginger',name:'Tarçın',breed:'Sarman',cat:true,coat:0xdb8441,height:.48,cost:65},
  {key:'blue',name:'Duman',breed:'Rus mavisi',cat:true,coat:0x878fa3,height:.46,cost:65},

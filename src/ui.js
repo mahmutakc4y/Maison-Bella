@@ -1,10 +1,10 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
  upgrades, hours, contracts, salonStock, serviceBrief, serviceNames, lightFilters, themes, costs, icons, icon,
- hardness, order, art, dialog, brief, stage, ring, opts, visitCache, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies
+ hardness, order, art, dialog, brief, stage, ring, opts, visitCache, petFullness, petCritical, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies
 } from './data.js';
 import {
- tone, petSound, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
+ tone, petSound, petWarning, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
  setRadioVolume, onRadioChange
 } from './audio.js';
 import { station } from './world.js';
@@ -162,16 +162,48 @@ function wallet(){
  $('#salon').style.backgroundImage='url('+assets.salon+')';
  $('#salon').style.filter=['none','saturate(1.28) hue-rotate(-12deg)','brightness(1.18) saturate(.7)','hue-rotate(-32deg) brightness(.84)'][save.light];
 }
+function modelCardHtml(){
+ return '<div class="modelPicker"><button aria-label="Önceki müşteri">'+icon('left')+'</button><img alt=""><button aria-label="Sonraki müşteri">'+icon('right')+'</button></div>'
+}
+function bindPicker(card,index,change){
+ const model=faces[index];
+ card.querySelector('img').src=assets[model.key];
+ card.querySelector('img').alt=model.name;
+ card.querySelectorAll('button').forEach((button,i)=>{
+  button.onclick=()=>change((index+faces.length+(i?1:-1))%faces.length)
+ })
+}
+export function practicePanel(begin){
+ let index=save.model;
+ modal('<section id="practiceMenu"><div class="tag">Serbest çalışma</div><h2>Hizmet Seçimi</h2>'+
+  modelCardHtml()+'<h3></h3><p>Stok harcamadan, kendi tarzında çalış.</p>'+
+  [['makeup','Makyaj','brush'],['hair','Saç / Kuaför','spark'],['nails','Tırnak / Manikür','palette']].map(([key,name,symbol])=>
+   '<button class="secondary" data-practice="'+key+'" '+(key!=='makeup'&&!shopRoom?'disabled':'')+'>'+icon(symbol)+name+icon('right')+'</button>').join('')+
+  (!shopRoom?'<p>Saç ve manikür için WebGL gerekiyor.</p>':'')+'</section>');
+ function select(i){
+  index=i;
+  bindPicker($('#practiceMenu .modelPicker'),i,select);
+  $('#practiceMenu h3').textContent=faces[i].name+' · '+(i+1)+' / '+faces.length
+ }
+ select(index);
+ $$('[data-practice]').forEach(el=>el.onclick=()=>{
+  const kind=el.dataset.practice;
+  const launch=()=>{dialog.close();begin(kind,index)};
+  if(kind==='makeup'&&save.studio.length&&index!==save.model)
+   confirmChange('Model değişsin mi?','Önceki serbest makyaj silinecek. Randevun korunur.',launch);
+  else launch()
+ })
+}
 function clientUI(){
  active($('#career'),!save.mode);active($('#free'),!!save.mode);
  if(save.mode){
-  brief.innerHTML='<div class="tag">'+icon('spark')+'Serbest stil</div><h1>'+actorName()+'</h1><p class="hint">Bir model seç ve kendi görünümünü tasarla.</p><div class="models">'+faces.map((f,k)=>'<button class="'+(save.model===k&&!save.studioPerson?'active':'')+'"><img src="'+assets[f.key]+'" alt="">'+f.name+'</button>').join('')+'</div>';
+  brief.innerHTML='<div class="tag">'+icon('spark')+'Serbest · Makyaj</div><h1>'+actorName()+'</h1>'+modelCardHtml();
   brief.insertAdjacentHTML('beforeend','<button id="randomGuest" class="secondary">'+icon('spark')+' Yeni yüz</button><button id="looks" class="secondary">'+icon('spark')+' Stil kataloğu</button>');$('#looks').onclick=lookbook;
   $('#randomGuest').onclick=()=>{
    const roll=()=>{const v=visit(1+Math.floor(Math.random()*1000000),Math.floor(Math.random()*16));save.model=v.request[0];save.studioPerson=v;save.studio=[];dialog.close();start()};
    if(actions.length)confirmChange('Yeni yüz oluşturulsun mu?','Serbest çalışmanın yerini yeni yüz alacak. Randevun korunur.',roll);else roll()
   };
-  $$('.models button').forEach((el,i)=>el.onclick=()=>{
+  bindPicker(brief.querySelector('.modelPicker'),save.model,i=>{
    if(i===save.model&&!save.studioPerson)return;
    const change=()=>{save.model=i;save.studioPerson=null;save.studio=[];start();dialog.close()};
    if(actions.length)confirmChange('Model değişsin mi?','Bu serbest çalışmanın yerini yeni model alacak.',change);else change();
@@ -1058,7 +1090,7 @@ function petList(){
      owned.collar=i;shopRoom?.syncPets();
     }};
   }):[{type:'adopt',label:'Sahiplen',cost:p.cost,buy:()=>{
-   save.pets[p.key]={collar:null,colors:[]};shopRoom?.syncPets();
+   save.pets[p.key]={collar:null,colors:[],fullness:100,fedAt:Date.now()};shopRoom?.syncPets();
   }}];
   return {name:p.name,info:p.breed+(owned?' · Tasma':p.cat?' · Kedi':' · Köpek'),art:modelCard(p),actions};
  });
@@ -1066,19 +1098,37 @@ function petList(){
  return rows;
 }
 export function petPanel(p,react){
- const feed=save.food>0;
- modal('<h2>'+p.name+' <i>· '+p.breed+'</i></h2><p>Başını sana doğru uzatıyor.</p>'+
+ const state=save.pets[p.key];
+ if(!state)return;
+ const full=petFullness(state),angry=full<petCritical;
+ const mood=angry?'Huysuz':full<45?'Acıkmış':'Mutlu';
+ modal('<section id="petCard"><div class="tag">'+p.breed+'</div><h2>'+p.name+'</h2>'+
+  '<div class="row"><b>Tokluk %'+full+'</b><span>'+mood+'</span></div>'+
+  '<progress aria-label="Tokluk" value="'+full+'" max="100"></progress>'+
+  '<p role="status">'+(angry?'Çok acıktı. Önce mama ver.':'Başını sana doğru uzatıyor.')+'</p>'+
   '<div class="actions"><button id="petLove" class="primary">♥ Sev</button>'+
-  '<button id="petFeed" class="secondary">'+(feed?'Mama ver ('+save.food+')':'Mama satın al')+'</button></div>');
- function respond(eat){
-  if(eat){
-   if(!save.food)return showroom('pets');
-   save.food--;persist();
+  '<button id="petFeed" class="secondary">Mama Ver · '+(save.food||'Satın al')+'</button></div>'+
+  '<button id="petRelease">Sahiplendir / Bırak</button></section>');
+ $('#petLove').onclick=()=>{
+  if(petFullness(state)<petCritical){
+   petWarning(p.cat);
+   $('#petCard p').textContent=p.cat?'Tıslayıp geri çekildi.':'Hırladı, sevilmek istemiyor.';
+   return
   }
-  dialog.close();petSound(p.cat);react(eat);
- }
- $('#petLove').onclick=()=>respond(false);
- $('#petFeed').onclick=()=>respond(true);
+  dialog.close();petSound(p.cat);react(false)
+ };
+ $('#petFeed').onclick=()=>{
+  if(!save.food)return showroom('pets');
+  save.food--;state.fullness=100;state.fedAt=Date.now();persist();
+  dialog.close();petSound(p.cat);react(true)
+ };
+ $('#petRelease').onclick=()=>{
+  confirmChange(p.name+' sahiplendirilsin mi?','Yeni yuvasına gidecek ve tasmasıyla birlikte salondan ayrılacak.',()=>{
+   delete save.pets[p.key];persist();dialog.close();shopRoom?.syncPets()
+  });
+  $('#ok').textContent='Sahiplendir';
+  $('#cancel').onclick=()=>petPanel(p,react)
+ };
 }
 export function avatarPanel(){
  const names={
@@ -1107,6 +1157,24 @@ export function avatarPanel(){
  paint()
 }
 
+function unlockRoom(key){
+ const item=rooms.find(r=>r.key===key);
+ if(!item||save.rooms[key])return false;
+ if(save.coins<item.cost){
+  tone(240);
+  toast(item.name+' için '+(item.cost-save.coins)+' ₺ daha gerekiyor ('+item.cost+' ₺).');
+  return false;
+ }
+ bookEntry('rooms',-item.cost);
+ if(key==='lounge')save.expandedFrom=save.round-slot();
+ save.rooms[key]=true;
+ planner();
+ persist();wallet();shopRefresh();
+ shopRoom?.build();shopRoom?.refreshDrawer();
+ tone(587);tone(784,.1);
+ toast(item.name+' açıldı ✓');
+ return true;
+}
 function roomList(){
  return rooms.map(({key,name,info,cost})=>{
   const owned=save.rooms[key];
@@ -1410,7 +1478,7 @@ function checkoutPanel({money,rating,ticket,onComplete}){
  hud.id='counterPay';hud.className='glass';
  $('#shop').append(hud);
  const total=()=>tray.reduce((a,b)=>a+b,0);
- let closed=false;
+ let closed=false,handing=false;
  function finish(short=false){
   if(closed||ticket!==save.round)return;
   closed=true;
@@ -1424,13 +1492,21 @@ function checkoutPanel({money,rating,ticket,onComplete}){
   },short?2400:650);
  }
  function select(key){
-  if(closed)return;
+  if(closed||handing)return;
   if(card){
    if(key==='pos')finish();
    return;
   }
   if(key==='undo'&&tray.length)stock[tray.pop()]++;
-  if(key==='give'&&total()===paid-money)return finish();
+  if(key==='give'&&total()===paid-money){
+   if(shopRoom?.deliverPayment){
+    handing=true;
+    hud.querySelectorAll('button').forEach(b=>b.disabled=true);
+    shopRoom.deliverPayment(()=>finish());
+    return;
+   }
+   return finish();
+  }
   if(key==='forgive'&&total()<paid-money)return finish(true);
   if(cashValues.includes(key)&&stock[key]&&total()+key<=paid-money){
    stock[key]--;tray.push(key);
@@ -1440,7 +1516,7 @@ function checkoutPanel({money,rating,ticket,onComplete}){
  function update(){
   const due=paid-money-total();
   hud.innerHTML='<strong>Hesap '+money+' ₺</strong> · '+(card?'Kart · POS’a dokunarak onayla':
-   'Nakit '+paid+' ₺ · Para üstü '+(paid-money)+' ₺ · Tezgahta '+total()+' ₺'+
+   'Nakit '+paid+' ₺ · Para üstü '+(paid-money)+' ₺ · Elimde '+total()+' ₺'+
    '<div><button data-key="undo" '+(tray.length?'':'disabled')+'>Geri al</button>'+
    (due?'<button data-key="forgive">Bozuk yok, hakkını helal et bacım</button>':'<button data-key="give">Teslim et</button>')+'</div>');
   if(shopRoom)shopRoom.updatePayment(stock,tray);
@@ -1527,5 +1603,5 @@ export {
  prestigeIncome, payout, settle, displayHour, updateClock, makeFirst,
  showTarget, schedulePanel, chooseContract, evening,
  visitor, customerData, pastGuest, lookSteps, makeCard, photoBrief,
- showroomFacts, showroomArt, showroom, idealPhoto
+ showroomFacts, showroomArt, showroom, idealPhoto, unlockRoom
 };

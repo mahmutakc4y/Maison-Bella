@@ -1,6 +1,6 @@
 import {
  $, $$, S, clamp, assets, faces, products, commissions, baseIndex, loadCast,
- key, defaults, serviceNames, avatarFields, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
+ key, defaults, petFullness, serviceNames, avatarFields, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
 } from './data.js';
 import { tone, initAudioControls } from './audio.js';
 import { openService } from './services.js';
@@ -21,7 +21,7 @@ import {
  toast, modal, active, confirmChange, showTray, productList,
  hideGuide, showGuide, options, sliders, toolsUI, progress, wallet, clientUI,
  bookEntry, slot, jobNumber, payout, prestigeIncome, settle, updateClock, evening,
- visitor, serviceFor, maxPrice, pastGuest, showroom, idealPhoto, initUIControls, reactClientThought, checkoutPanel
+ practicePanel, visitor, serviceFor, maxPrice, pastGuest, showroom, idealPhoto, initUIControls, reactClientThought, checkoutPanel
 } from './ui.js';
 
 let save;
@@ -35,6 +35,10 @@ for(const [field,options] of Object.entries(avatarFields)){
  if(!options.slice(1).includes(save.avatar[field]))save.avatar[field]=options[1];
 }
 save.pets??={};
+for(const state of Object.values(save.pets)){
+ state.fullness??=100;
+ state.fedAt??=Date.now()
+}
 save.food??=0;
 export function levels(k){
  return save.supplies[k]??={stock:100,tool:100};
@@ -49,7 +53,21 @@ let actions,redo=[],id=8,settings=products.map((p,k)=>({color:p.base,mode:[1,3,4
 let shopRoom,walking=false,skipWalk,flatSalon=false;
 const job=()=>visitor().request,config=()=>settings[id],goal=()=>job()[3],done=v=>v>=.93;
 
+function updateHunger(){
+ const now=Date.now();
+ let changed=false;
+ for(const state of Object.values(save.pets)){
+  const full=petFullness(state,now);
+  if(full===state.fullness)continue;
+  state.fullness=full;
+  state.fedAt=now-(now-state.fedAt)%300000;
+  changed=true
+ }
+ return changed
+}
+setInterval(()=>{if(updateHunger())persist()},60000);
 function persist(){
+ updateHunger();
  try{localStorage.setItem(key,JSON.stringify(save));$('#saveIssue').hidden=true}
  catch{$('#saveIssue').hidden=false}
 }
@@ -114,14 +132,14 @@ function earned(){
  return sum>0&&good/sum>.68;
 }
 
-function start(){
+function start(transient=false){
  station?.leave();
  setEyesClosed(false);setPreview(false);setOrbitMode(false);turnFace(0,0,true);$('#split').style.display='none';brief.classList.remove('open');
  setFace(faces[save.mode?save.model:job()[0]]);actions=save.mode?save.studio:save.booking;
  redo=[];setMasks({});restore(actions);sculpture?.seat();wallet();clientUI();
  if(save.mode)choose(8);else choose(...goal()[0]);
  settings[0].color=[3,8,1,2,3,1][baseIndex(faces.indexOf(face))];settings[12].color=[2,7,0,1,2,1][baseIndex(faces.indexOf(face))];
- resetViewport();persist();
+ resetViewport();if(!transient)persist();
  if(!save.mode&&save.inChair&&$('#shop').hidden)station?.ready();
 }
 
@@ -231,7 +249,23 @@ $('#blend').onclick=()=>{
 $('#pan').onclick=()=>{setOrbitMode(false);setPan(!pan);toolsUI()};
 
 $('#career').onclick=()=>{if(save.mode){enterRoom()}else brief.classList.toggle('open')};
-$('#free').onclick=()=>{if(!save.mode){save.mode=1;start()}if(innerWidth<=900)brief.classList.add('open')};
+function practice(){
+ practicePanel((kind,index)=>{
+  if($('#shop').classList.contains('inside'))$('#tour').click();
+  if(kind==='makeup'){
+   if(index!==save.model){save.studio=[];save.studioPerson=null}
+   save.model=index;save.mode=1;$('#shop').hidden=true;start();return
+  }
+  // Borrow the portrait renderer, keeping both the makeup draft and booking intact.
+  const draft={model:save.model,studio:save.studio,studioPerson:save.studioPerson};
+  Object.assign(save,{mode:1,model:index,studio:[],studioPerson:null});
+  $('#shop').hidden=false;
+  try{start(true)}finally{Object.assign(save,draft)}
+  const name=kind==='hair'?'Kuaför':'Manikür';
+  openService({kind,name,practice:true,detail:'Serbest çalışma'},faces[index].name,enterRoom)
+ })
+}
+$('#free').onclick=practice;
 
 $('#undo').onclick=()=>historyStep(false);$('#redo').onclick=()=>historyStep(true);
 $('#reset').onclick=()=>{
@@ -356,7 +390,7 @@ $('#work').onclick=()=>{
 };
 $('#store').onclick=()=>storePanel();
 $('#home').onclick=()=>{if(preview)toggleCompare();enterRoom()};
-$('#practice').onclick=()=>{$('#shop').hidden=true;save.mode=1;start()};
+$('#practice').onclick=practice;
 $('#angle').onclick=()=>shopRoom?.reset();
 $('#speed').oninput=e=>{save.speed=+e.target.value;sliders();persist()};
 $('#speed').value=save.speed||85;

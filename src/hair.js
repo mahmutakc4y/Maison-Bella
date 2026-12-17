@@ -121,7 +121,7 @@ export function hairService({state:s,order,view:v,say,choices,button,stage,refre
   if([0,2,4].includes(k))salonSound(k===4);else brushNoise(24,{id:8});
   if(s.zones.length===5){
    const mismatch=k===5?s.paint.some(c=>c!==order.color):k===6?s.shape!==order.shape:k===7?s.finish!==order.finish:false;
-   say(mismatch?'Biraz farklı oldu, isteğime tekrar bakar mısın?':steps[k][1]);
+   say(!order.practice&&mismatch?'Biraz farklı oldu, isteğime tekrar bakar mısın?':steps[k][1]);
    s.step++;s.zones=[];tone(740)
   }
   refresh();animate()

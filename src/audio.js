@@ -75,6 +75,23 @@ function tone(freq, when = 0, len = .35, gain = .055) {
 }
 
 // A soft rising meow or two short yips through the existing effects bus.
+export function petWarning(cat){
+ if(!playing||!audio)return;
+ const duration=cat?.48:.67,t=audio.currentTime;
+ const sound=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+ const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate);
+ const data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++){
+  const sec=i/audio.sampleRate;
+  data[i]=(Math.random()*2-1)*(cat?1:.65+.35*Math.sin(sec*137))
+ }
+ sound.buffer=buffer;filter.type='bandpass';
+ filter.frequency.setValueAtTime(cat?6300:360,t);
+ filter.frequency.exponentialRampToValueAtTime(cat?3100:130,t+duration);
+ gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(cat?.12:.46,t+.06);
+ gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ sound.connect(filter).connect(gain).connect(sfxGain||master);sound.start()
+}
 export function petSound(cat){
  if(!playing||!audio)return;
  const start=audio.currentTime;

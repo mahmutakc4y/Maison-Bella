@@ -1,5 +1,5 @@
 import {
- $, $$, S, clamp, products, supplies, furniture, art, lightFilters, dialog, brief, stage, ring, viewAngles
+ $, $$, S, clamp, products, supplies, rooms, furniture, art, lightFilters, dialog, brief, stage, ring, viewAngles
 } from './data.js';
 import { tone, brushNoise, footfall, playing } from './audio.js';
 import { station, triangles } from './world.js';
@@ -105,7 +105,18 @@ const fixed=[
 ];
 const trolley=[-1.81,-.76,-1.02,.02],pump=[1,2.07,-1.17,-.15],cabinet=[-3.01,-1.77,-3,-2.01];
 export function allowed(u,v,margin=0){
- if(Math.abs(u)>4.06-margin||v>2.67-margin||v< -2.51+margin)return false;
+ if(v>2.67-margin){
+  if(margin||!rooms.some(r=>save.rooms[r.key]))return false;
+  if(v<3.4)return Math.abs(u-.65)<.51;
+  if(v<4.74)return Math.abs(u)<4.16;
+  const room=rooms.find(r=>Math.abs(u-r.x)<(v<5.46?.51:1.15));
+  if(!room||!save.rooms[room.key]||v>8.6)return false;
+  const x=u-room.x;
+  if(room.key==='lounge')return v<7.15;
+  if(room.key==='wash')return v<8.02&&(v<6.57||x>.1);
+  return v<8.32&&(Math.abs(v-7.09)>.69||Math.abs(x)>1.07);
+ }
+ if(Math.abs(u)>4.06-margin||v< -2.51+margin)return false;
  function block([l,r,b,t]){return u>l-margin&&u<r+margin&&v>b-margin&&v<t+margin}
  if(fixed.some(block)||save.shop.tools&&block(trolley)||save.shop.air&&block(pump)||save.shop.cabinet&&block(cabinet))return false;
  return !furniture.some(({key,x,z,space})=>space&&save.decor[key]&&
@@ -171,7 +182,11 @@ function createTour(T,host,redraw,hit,activate){
   button.onlostpointercapture=()=>keys.delete(button.dataset.move)
  }
  $('#tour').onclick=toggle;
- return {camera,get enabled(){return enabled&&!walking},get orientation(){return [yaw,pitch]},look,resize,reset,fix(){if(!allowed(x,z))reset()}}
+ function placeAvatar(model){
+  model.position.set(x,camera.position.y-1.59,z);
+  model.rotation.y=yaw+Math.PI;
+ }
+ return {camera,placeAvatar,get enabled(){return enabled&&!walking},get orientation(){return [yaw,pitch]},look,resize,reset,fix(){if(!allowed(x,z))reset()}}
 }
 
 

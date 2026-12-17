@@ -1,6 +1,6 @@
 import {
  $, $$, S, clamp, assets, faces, products, commissions, baseIndex, loadCast,
- key, defaults, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
+ key, defaults, avatarFields, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
 } from './data.js';
 import { tone, initAudioControls } from './audio.js';
 import { station, makeRoom } from './world.js';
@@ -28,6 +28,11 @@ try{save={...defaults,...JSON.parse(localStorage.getItem(key))}}catch{save={...d
 save.shop??={};
 save.supplies??={};
 save.decor??={};
+save.rooms??={};
+save.avatar??={};
+for(const [field,options] of Object.entries(avatarFields)){
+ if(!options.slice(1).includes(save.avatar[field]))save.avatar[field]=options[1];
+}
 save.pets??={};
 save.food??=0;
 export function levels(k){

@@ -54,3 +54,13 @@ Mevcut kayıtlar tam stokla başlar. Serbest mod, referans oluşturma ve geçmi�
 - `assets/models/pets/` içindeki `cat_01.glb` oturan, `cat_02.glb` yürüyen kediler içindir. Köpekler `dog_01.glb`, `dog_02.glb`, `dog_03.glb` ve `dog_04.glb` modellerini kullanır.
 
 Sözdizimi ve Edge/WebGL testleri geçti. Stok tükenmesi, geri alma ve yineleme, bakım ve kaş araçları, alışveriş, prestij, kayıt yükleme, model yükleyicisi olmadan alternatifler, mobil mağaza, altı hayvanın hareketi, F ve tıklama ile etkileşim, kalp efekti ve mama tüketimi sınandı.
+
+## Paket 6 — Dükkan büyütme ve oyuncu avatarı
+
+- [x] **25. Yeni odalar ve aynada avatar özelleştirme** — Mağazadaki “Dükkan Büyütme / Odalar” sekmesinden üç oda ayrı ayrı satın alınır. Ajanda panosunun yanındaki koridor ve ilgili kapılar açılır. Giderler kasa defterine işlenir.
+
+Bekleme salonu (350 ₺) iki koltuk, günlük 17.00 randevusu ve en az %72 memnuniyette 5 ₺ prestij geliri sağlar. Satın alma gününden önceki fişler dört randevulu takvimde kalır. Saç yıkama ve bakım odası (420 ₺) ile manikür odası (380 ₺) ilerideki hizmetler için donatıldı.
+
+Dükkânı gezerken büyük aynaya yaklaşıp F tuşuyla veya tıklayarak yüz tipi, ten, saç modeli ve rengi, önlük ve aksesuar değiştirilebilir. Oda ve avatar seçimleri mevcut yerel kayıtta saklanır.
+
+JavaScript sözdizimi ve Edge/WebGL 2 testleri geçti. Satın alma, kilitli kapılar, üç odaya WASD ile giriş, GLB koltuklar, ajanda, prestij, gün kapanışı, geçmiş fişler, aynadaki yansıma, masaüstü ve mobil avatar paneli ve kayıt yükleme sınandı.

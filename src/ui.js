@@ -1,7 +1,7 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
  upgrades, hours, contracts, lightFilters, themes, costs, icons, icon,
- hardness, order, art, dialog, brief, stage, ring, opts, visitCache, pets, collars, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies
+ hardness, order, art, dialog, brief, stage, ring, opts, visitCache, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies
 } from './data.js';
 import {
  tone, petSound, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
@@ -277,8 +277,8 @@ function bookEntry(type,amount,rating=0,bonus=0,payment=''){
  save.ledger.unshift(entry);
  save.ledger.length=Math.min(96,save.ledger.length)
 }
-function tillPanel(day=Math.floor(save.round/4)){
- const all=save.ledger.filter(e=>Math.floor(e.round/4)===day);
+function tillPanel(day=currentDay()){
+ const all=save.ledger.filter(e=>dayOf(e.round)===day);
  const earned=all.reduce((n,e)=>n+Math.max(0,e.amount),0);
  const spent=all.reduce((n,e)=>n+Math.max(0,-e.amount),0);
  const bill=e=>{
@@ -289,25 +289,33 @@ function tillPanel(day=Math.floor(save.round/4)){
   return '<div class="row bill"><span>'+caption+(service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+payTag+'</small>':'')+'</span><b class="'+(e.amount<0?'outgoing':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
  };
  modal('<h2>Kasa defteri</h2><div class="row"><b>Bakiye</b><h3 class="gold">'+save.coins.toLocaleString('tr-TR')+' ₺</h3></div>'+
- '<div class="row daybar"><button id="lastDay" aria-label="Önceki gün" '+(!day||!save.ledger.some(e=>Math.floor(e.round/4)<day)?'disabled':'')+'>'+icon('left')+'</button><b>Gün '+(day+1)+'</b><button id="laterDay" aria-label="Sonraki gün" '+(day>=Math.floor(save.round/4)?'disabled':'')+'>'+icon('right')+'</button></div>'+
+ '<div class="row daybar"><button id="lastDay" aria-label="Önceki gün" '+(!day||!save.ledger.some(e=>dayOf(e.round)<day)?'disabled':'')+'>'+icon('left')+'</button><b>Gün '+(day+1)+'</b><button id="laterDay" aria-label="Sonraki gün" '+(day>=currentDay()?'disabled':'')+'>'+icon('right')+'</button></div>'+
  '<div class="row ledger"><span>Gelir<b>'+earned+' ₺</b></span><span>Gider<b>'+spent+' ₺</b></span><span>Net<b>'+(earned-spent)+' ₺</b></span></div>'+
  (all.length?all.map(bill).join(''):'<p>Bu gün için henüz kayıt yok.</p>')+
- '<p>Son 96 işlem gösterilir. Her dört randevuda yeni bir güne geçersin.</p><button class="secondary" id="fromTill">Ekipman & tadilat</button>');
+ '<p>Son 96 işlem gösterilir.</p><button class="secondary" id="fromTill">Ekipman & tadilat</button>');
  $('#lastDay').onclick=()=>tillPanel(day-1);$('#laterDay').onclick=()=>tillPanel(day+1);
  $('#fromTill').onclick=()=>storePanel()
 }
 
-const currentDay=()=>Math.floor(save.round/4),slot=()=>save.round%4;
+// The first expanded day starts on the original four-appointment boundary.
+function dayOf(round){
+ const from=save.expandedFrom;
+ return from==null||round<from?Math.floor(round/4):from/4+Math.floor((round-from)/5)
+}
+const currentDay=()=>dayOf(save.round);
+const capacity=()=>save.rooms.lounge?5:4;
+const slot=()=>save.rooms.lounge?(save.round-save.expandedFrom)%5:save.round%4;
 
 function planner(){
  const day=currentDay();
  if(save.plan?.day!==day){
-  save.plan={day,deal:0,order:hours.map((_,i)=>(4*day+i)%requests.length)}
+  save.plan={day,deal:0,order:[]}
  }
+ while(save.plan.order.length<capacity())save.plan.order.push((4*day+save.plan.order.length)%requests.length);
  return save.plan
 }
 function jobNumber(){return planner().order[slot()]}
-function entries(day){return save.ledger.filter(e=>Math.floor(e.round/4)===day)}
+function entries(day){return save.ledger.filter(e=>dayOf(e.round)===day)}
 function dailyOffer(deal){
  const offer=contracts[deal];
  return save.shop?.trophy?{...offer,amount:offer.amount+40}:offer
@@ -324,7 +332,7 @@ function dayScore(day=currentDay(),deal=planner().deal){
 }
 function prestigeIncome(index,rating=100,count=visitor(index).request[3].length){
  const s=save.shop||{};
- const decor=rating>=72?furniture.filter(item=>save.decor[item.key]).length:0;
+ const decor=rating>=72?furniture.filter(item=>save.decor[item.key]).length+(save.rooms.lounge?5:0):0;
  return decor+(s.espresso&&rating>=80?8:0)+(s.cabinet&&count>=4&&rating>=72?15:0)+(s.camera&&rating>=95?20:0)
 }
 function payout(index,rating=100){
@@ -338,7 +346,7 @@ function settle(money,rating,bonus,stars,payment=''){
  if(save.ledger.some(e=>e.round===save.round&&e.type==='service'))return false;
  bookEntry('service',money,rating,bonus,payment);save.stars+=stars;
  const record=requests[jobNumber()][1];save.records[record]=Math.max(save.records[record]||0,rating);
- if(slot()===3){
+ if(slot()===capacity()-1){
   const {offer,progress,reward}=dayScore();
   if(progress>=offer.target&&!reward)bookEntry('challenge',offer.amount);
   save.closing={day,deal:planner().deal}
@@ -357,7 +365,7 @@ function updateClock(){
 }
 function makeFirst(index){
  const current=slot(),plan=planner();
- if(save.inChair||save.booking.length||index<=current||index>3)return;
+ if(save.inChair||save.booking.length||index<=current||index>=capacity())return;
  plan.order.splice(current,0,plan.order.splice(index,1)[0]);
  persist();start();enterRoom();schedulePanel()
 }
@@ -369,7 +377,7 @@ function schedulePanel(){
  const today=planner(),score=dayScore(),ready=!save.inChair&&!save.booking.length;
  const row=(id,i)=>{
   const info=visitor(id),[idx,title]=info.request,client=customerData(info),active=slot()===i;
-  const receipt=score.services.find(e=>e.round===4*currentDay()+i);
+  const receipt=score.services.find(e=>e.round===save.round-slot()+i);
   const tag=i<slot()?(receipt?'%'+receipt.rating+' · '+receipt.amount+' ₺':'Tamamlandı'):(active?(ready?'Sırada':'Koltukta'):'En fazla '+(payout(id)+25)+' ₺');
   return '<div class="booking'+(active?' current':'')+'"><time>'+hours[i]+'</time><img alt="" src="'+assets[client.key]+'"><div><b>'+client.name+'</b><small>'+title+'</small></div>'+
    (i>slot()&&ready?'<button class="secondary" data-first="'+i+'" title="'+client.name+' için randevuyu öne al">Öne al</button>':'<em>'+tag+'</em>')+
@@ -421,12 +429,12 @@ function visitor(n=jobNumber(),day=currentDay()){
  const key=day+'/'+n;
  if(!visitCache.has(key)){
   if(visitCache.size>24)visitCache.clear();
-  visitCache.set(key,visit(day,n,day<save.dynamicFrom,day<save.castFrom))
+  visitCache.set(key,visit(day,n,day<save.dynamicFrom,day<save.castFrom,n===(4*day+4)%requests.length))
  }
  return visitCache.get(key)
 }
 function customerData(person){return {...faces[person.request[0]],name:person.name,gender:person.gender}}
-function pastGuest(e){return visitor(e.job??e.round%requests.length,Math.floor(e.round/4))}
+function pastGuest(e){return visitor(e.job??e.round%requests.length,dayOf(e.round))}
 function lookSteps(){
  const {k,finish}=commission();
  const steps=goal().map(([i,t])=>[i,t,i===k?finish:([1,3,8,4].includes(i)?1:0),[1,2,3,12].includes(i)?82:97]);
@@ -1002,7 +1010,7 @@ const showroomArt=(()=>{
  return {preview,thumb,mount}
 })();
 
-const expenseNames={adopt:'Sahiplenme',collar:'Tasma',food:'Mama',decor:'Dekorasyon',stock:'Ürün dolumu',tool:'Araç yenileme'};
+const expenseNames={rooms:'Dükkan büyütme',adopt:'Sahiplenme',collar:'Tasma',food:'Mama',decor:'Dekorasyon',stock:'Ürün dolumu',tool:'Araç yenileme'};
 function petList(){
  const food={name:'Mama',art:modelCard({key:'food'}),info:'Stok · '+save.food+' porsiyon',actions:[
   {type:'food',label:'3 porsiyon',cost:6,buy:()=>save.food+=3}
@@ -1038,6 +1046,43 @@ export function petPanel(p,react){
  }
  $('#petLove').onclick=()=>respond(false);
  $('#petFeed').onclick=()=>respond(true);
+}
+export function avatarPanel(){
+ const names={
+  skin:['Buğday','Açık','Bronz','Kestane','Koyu'],
+  dye:['Kahve','Siyah','Bakır','Sarı','Vişne'],
+  apron:['Bordo','Petrol','Gece','Lila','Tarçın']
+ };
+ const fields=Object.entries(avatarFields).map(([key,[title,...items]])=>
+  '<fieldset><legend>'+title+'</legend>'+items.map((value,i)=>{
+   const name=names[key]?.[i]||value;
+   const swatch=value.startsWith('#')?' style="background:'+value+'"':'';
+   return '<button data-field="'+key+'" value="'+value+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(value===save.avatar[key])+'"'+swatch+'>'+(swatch?'':name)+'</button>'
+  }).join('')+'</fieldset>'
+ ).join('');
+ modal('<section id="avatarEditor"><h2>Avatar Özelleştirme</h2><div><canvas width="480" height="480" aria-label="Avatar önizlemesi"></canvas><section>'+fields+'</section></div><button class="primary" id="avatarDone">Salona dön</button></section>');
+ const paint=()=>shopRoom.previewAvatar($('#avatarEditor canvas'));
+ for(const button of $$('#avatarEditor [data-field]'))button.onclick=()=>{
+  save.avatar[button.dataset.field]=button.value;
+  for(const choice of button.parentNode.querySelectorAll('button'))choice.setAttribute('aria-pressed',choice===button);
+  persist();paint()
+ };
+ $('#avatarDone').onclick=()=>dialog.close();
+ paint()
+}
+
+function roomList(){
+ return rooms.map(({key,name,info,cost})=>{
+  const owned=save.rooms[key];
+  return {name,info:info+' Giriş ajandanın yanında.',actions:[{
+   type:'rooms',cost:owned?0:cost,label:owned?'Açık':'Odayı aç',disabled:owned,
+   buy(){
+    if(key==='lounge')save.expandedFrom=save.round-slot();
+    save.rooms[key]=true;
+    planner();shopRoom?.build()
+   }
+  }]};
+ })
 }
 function decorList(){
  return furniture.map(item=>{
@@ -1077,7 +1122,7 @@ function shopCards(rows){
 }
 function showroom(tab='tools',detail='',notice=''){
  const room=tab==='room';
- const catalog={supplies:supplyList,decor:decorList,pets:petList};
+ const catalog={rooms:roomList,supplies:supplyList,decor:decorList,pets:petList};
  const rows=catalog[tab]?.();
  const list=upgrades.filter(([k,,,,category])=>(category||(['chair','mirror','floor','walls'].includes(k)?'room':'tools'))===tab);
  const item=list.find(([k])=>k===detail);
@@ -1087,7 +1132,7 @@ function showroom(tab='tools',detail='',notice=''){
  const photo=([key,name])=>'<img alt="'+name+'" draggable="false" src="'+showroomArt.thumb(key)+'">';
  const inventory=list.reduce((sum,[k])=>sum+(save.shop[k]?1:0),0);
  const heading='<div class="sr-head"><h2>Salonu geliştir</h2><div class="sr-wallet">'+icon('coin')+'<span>Kasada <strong>'+money(save.coins)+'</strong></span></div></div>';
- const tabs='<div class="sr-controls"><div id="shopTabs" role="group" aria-label="Ürün türü"><button data-tab="tools">'+icon('brush')+'Ekipman</button><button data-tab="room">'+icon('spark')+'Tadilat</button><button data-tab="advanced">'+icon('coin')+'Prestij</button><button data-tab="decor">Dekorasyon</button><button data-tab="supplies">Sarf Malzeme &amp; Yenileme</button><button data-tab="pets">Evcil Hayvanlar</button></div><span class="sr-count" '+(rows?'hidden':'')+'>'+inventory+' / '+list.length+' alındı</span></div>';
+ const tabs='<div class="sr-controls"><div id="shopTabs" role="group" aria-label="Ürün türü"><button data-tab="tools">'+icon('brush')+'Ekipman</button><button data-tab="room">'+icon('spark')+'Tadilat</button><button data-tab="rooms">Dükkan Büyütme / Odalar</button><button data-tab="advanced">'+icon('coin')+'Prestij</button><button data-tab="decor">Dekorasyon</button><button data-tab="supplies">Sarf Malzeme &amp; Yenileme</button><button data-tab="pets">Evcil Hayvanlar</button></div><span class="sr-count" '+(rows?'hidden':'')+'>'+inventory+' / '+list.length+' alındı</span></div>';
  function purchase([key,name,cost]){
   const owned=save.shop[key],missing=cost-save.coins;
   const label=owned?'Alındı':money(cost)+(missing>0?'':' · Satın al');
@@ -1407,7 +1452,7 @@ $('#shopHelp').onclick=()=>{
  '<section class="how"><h3>İlk müşterin</h3><p>Müşteriyi al düğmesine tıkla. Koltuğun yanındaki sehpadan bir ürüne dokun. Tab ile sehpaya dön. Referans fotoğrafının altındaki ürün simgeleri doğru tonu seçer. Yüzün üzerinde basılı tutup sürükle. H tuşu hedefi gösterir.</p></section>'+
  '<section class="how"><h3>İnce işçilik</h3><p>Sağ tuşla sürükleyerek yüzü çevir, tekerlekle yaklaş. Telefonda 3B döndürme simgesini ve iki parmağını kullan. M büyüteci, C renk atölyesini açar. Serbestçe boyayabilirsin. Simetri ve Sınırla isteğe bağlıdır.</p></section>'+
  '<section class="how"><h3>Kazancın</h3><p>Görünümü bitir ile sonucu incele. Randevuyu bitir ile ücreti al. İlk profesyonel fırça seti 85 ₺. Ek istek primi için en az %72 uyum gerekir. Satın aldığın uçları Boyut menüsünden seçebilirsin. Prestij sekmesindeki ürünlerle aynı randevuda birden fazla prim kazanabilirsin.</p></section>'+
- '<section class="how"><h3>Salonun</h3><p>Tabelaya basarak adını değiştir. Ajanda ile dört randevuyu sırala ve ilk müşteriden önce prim hedefini seç. Kasada gelirini ve harcamalarını izle.'+
+ '<section class="how"><h3>Salonun</h3><p>Tabelaya basarak adını değiştir. Ajanda ile randevuları sırala ve ilk müşteriden önce prim hedefini seç. Kasada gelirini ve harcamalarını izle. Dükkânı gezerken büyük aynaya yaklaş ve F ile görünümünü düzenle. Yeni odalar ajandanın yanında.'+
  (flatSalon?'':' Dükkânı gez ile içeri gir. WASD veya sol alttaki oklarla yürü, sürükleyerek etrafına bak.')+'</p></section>'+
  '<div class="actions"><button class="secondary" id="helpAgenda">Ajanda</button><button class="primary" id="helpWork">'+$('#work').textContent+'</button></div>');
  $('#helpAgenda').onclick=schedulePanel;

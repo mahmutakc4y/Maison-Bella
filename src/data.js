@@ -393,18 +393,17 @@ const visit=(()=>{
   }
   return deck[i%11]
  }
- function make(day,number,legacy=false,legacySix=false){
+ function make(day,number,legacy=false,legacySix=false,extra=false){
   number=number??(day*4%requests.length);
   if(legacy||(day===0&&(legacySix||number===0))){
    const request=requests[number];
    return {name:faces[request[0]].name,request,commission:commissions[number],theme:request[1],seed:0,features:{},legacy:true}
   }
-  const slot=number%4,i=4*day+slot;
-  const seed=hash(i)||1,rand=draw(seed),pick=list=>list[rand(list.length)];
-  const guest=legacySix?base(day,slot):portraitAt(i);
-  const preset=legacySix?guest:baseIndex(guest);
-  // The rotating start gives each day a different first mood without
-  // repeating yesterday's closing mood. No two guests on a day share one.
+  // Keep the original four seeds stable, including reordered appointments.
+  const slot=extra?4:number%4,i=4*day+slot;
+  const seed=hash(extra?~day:i)||1,rand=draw(seed),pick=list=>list[rand(list.length)];
+  const guest=extra?portraitAt(i+2):legacySix?base(day,slot):portraitAt(i);
+  const preset=baseIndex(guest);
   const group=groups[(day*2+slot)%4],p=pick(group.palettes);
   const [theme,lip,blush,highlight,shadow,liner,gloss,gem,contacts,earring,dye]=p;
   const lipShade=pick(lip),lineShade=pick(liner),glitter=pick(gem);
@@ -436,7 +435,7 @@ const visit=(()=>{
    return {request,commission:commissions[number],name:faces[guest].name,seed,theme:request[1],features,legacy:false}
   }
   // Pick by appointment identity so moving a slot or reopening a receipt keeps its brief.
-  if(!legacySix){
+  if(!legacySix&&!extra){
    const special=(title,note,tasks,bonus,thought,name)=>({
     request:[guest,title,'“'+note+'”',tasks],commission:bonus,thought,
     name:name||guestName(i),gender:name?'male':'female',seed,theme:title,features,legacy:false
@@ -449,7 +448,7 @@ const visit=(()=>{
    }
   }
   const event=rand(group.events.length);
-  return {request:[guest,group.events[event],'“'+group.notes[event]+'”',ids.map(id=>[id,colors[id]])],commission,name:guestName(i),seed,theme,features,legacy:false}
+  return {request:[guest,group.events[event],'“'+group.notes[event]+'”',ids.map(id=>[id,colors[id]])],commission,name:guestName(extra?seed:i),seed,theme,features,legacy:false}
  }
  return make
 })();
@@ -535,11 +534,24 @@ const upgrades=[
  ['trophy','Altın kupa',560,'Ajandadaki hedefi tutturduğun her gün primine 40 ₺ ekler.','advanced']
 ];
 
-const hours=['09.00','11.00','13.00','15.00'];
+export const avatarFields={
+ face:['Yüz tipi','Kadın','Erkek'],
+ skin:['Ten rengi','#d89870','#f4c4a2','#bb7953','#885036','#573123'],
+ hair:['Saç modeli','Topuz','Kısa','Küt'],
+ dye:['Saç rengi','#482922','#201920','#9d492d','#e1b570','#853960'],
+ apron:['Önlük','#922d4b','#245759','#272435','#89588e','#bf6745'],
+ accessory:['Aksesuar','Yok','Gözlük','Küpe','İkisi']
+};
+export const rooms=[
+ {key:'wash',x:-3,name:'Saç Yıkama & Bakım Odası',cost:420,info:'Yıkama koltuğu, lavabo ve aynalı fön tezgâhı. Kuaför hizmetleri için hazır alan.'},
+ {key:'lounge',x:0,name:'Bekleme Salonu & Ekstra Koltuklar',cost:350,info:'17.00 randevusu açılır. En az %72 memnuniyette +5 ₺ prestij geliri.'},
+ {key:'nails',x:3,name:'Tırnak / Manikür Odası',cost:380,info:'İki sandalyeli manikür masası, UV lambası ve oje rafları.'}
+];
+const hours=['09.00','11.00','13.00','15.00','17.00'];
 const contracts=[
  {name:'Memnun müşteriler',detail:'En az 3 randevuda %72 veya daha yüksek puan al.',amount:30,target:3,success:e=>e.rating>=72},
- {name:'Ek istekler',detail:'4 müşteriden en az 3’ünün ek isteğini tamamla.',amount:45,target:3,success:e=>e.bonus>0},
- {name:'Kusursuz gün',detail:'4 randevunun her birinde en az %93 puan al.',amount:70,target:4,success:e=>e.rating>=93}
+ {name:'Ek istekler',detail:'En az 3 müşterinin ek isteğini tamamla.',amount:45,target:3,success:e=>e.bonus>0},
+ {name:'Kusursuz gün',detail:'En az 4 randevuda en az %93 puan al.',amount:70,target:4,success:e=>e.rating>=93}
 ];
 
 const clientThoughts={

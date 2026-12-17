@@ -1,5 +1,5 @@
 import {
- $, S, clamp, faces, irises, landmarks, products, art, pictures, faceShells, pets, collars, furniture, cashValues, drawerStock,
+ $, S, clamp, faces, irises, landmarks, products, art, pictures, faceShells, pets, collars, rooms, furniture, cashValues, drawerStock,
  baseIndex, icon, order, dialog, brief, stage
 } from './data.js';
 import { tone, footfall, doorChime, getRadioState, onRadioChange } from './audio.js';
@@ -10,7 +10,7 @@ import {
 } from './scene.js';
 import { face, style, layers, preview, render, asHex } from './paint.js';
 import {
- petPanel, toolsUI, showGuide, hideGuide, displayHour, schedulePanel, tillPanel, radioPanel, visitor
+ avatarPanel, petPanel, toolsUI, showGuide, hideGuide, displayHour, slot, planner, schedulePanel, tillPanel, radioPanel, visitor
 } from './ui.js';
 import { save, id, settings, accessory, choose, start, storePanel } from './main.js';
 
@@ -1351,7 +1351,8 @@ function interior(T,room,h,refit){
  const wood=refit?0x854747:0x665347,porcelain=refit?0xffedcf:0xc2bbaa;
  const back=group(inner,0,0,3.04);back.rotation.y=Math.PI;
  const right=group(inner,4.53,0,0);right.rotation.y=-Math.PI/2;
- for(const [p,w] of [[back,9.18],[right,6.18]]){
+ // Leave a 1.7 m opening centred at world x = .65.
+ for(const [p,w] of [[group(back,2.395),4.39],[group(back,-3.045),3.09],[right,6.18]]){
   box(p,0,1.78,0,w,3.56,.17,finishes.wall(refit));
   box(p,0,.43,.1,w,.86,.065,wood);box(p,0,.88,.15,w,.06,.08,metal);
   box(p,0,3.48,.11,w,.14,.13,wood);
@@ -1389,10 +1390,10 @@ function interior(T,room,h,refit){
   }
  }
  // Salon price board and appointment book.
- const sign=group(back,.18,2.13,.132);sign.userData.use='plan';
+ const sign=group(back,.92,2.13,.132);sign.scale.setScalar(.69);sign.userData.use='plan';
  box(sign,0,0,0,1.92,1.745,.091,metal);
  box(sign,0,0,.05,1.838,1.669,.023,0x2c2226);
- const rows=['RANDEVULAR','09.00    •    11.00','13.00    •    15.00','AJANDAYI AÇ'];
+ const rows=['RANDEVULAR','09.00    •    11.00',save.rooms.lounge?'13.00 • 15.00 • 17.00':'13.00    •    15.00','AJANDAYI AÇ'];
  rows.forEach((s,i)=>label(sign,s,0,.565-i*.37,.067,1.638,.313,'#302127',i?'#fff1d9':'#ffba75'));
  for(let i=0;i<3;i++){
   const ad=group(right,1.37-i*1.385,2.054,.125);ad.userData.use='tools';
@@ -1602,6 +1603,95 @@ function makeRoom(host){
   dispose(transaction.offer);transaction=null;fromDesk=true;
  }
  const tour=createTour(T,host,draw,targetAt,activate);
+ // Reuse one character for the reflection and the front-facing portrait.
+ let avatar;
+ const studio=new T.Scene(),portrait=new T.PerspectiveCamera(29,1,.05,5);
+ const fill=new T.DirectionalLight(0xffeddb,2.15);
+ fill.position.set(-2,3,3);
+ studio.add(fill,new T.HemisphereLight(0xfff4ea,0xe7c0b9,1.85));
+ portrait.position.set(0,1.45,1.58);portrait.lookAt(0,1.45,0);
+ function characterHead(head,{face,skin,hair,dye,accessory}){
+  const male=face==='Erkek';
+  head.scale.x=male?1.08:.97;
+  const ink=0x251923;
+  oval(head,0,.005,0,.146,.191,.149,skin);
+  oval(head,0,-.04,.021,male?.137:.126,.143,.133,skin);
+  oval(head,0,-.031,.15,.021,.033,.02,skin);
+  oval(head,0,-.085,.145,.039,.011,.008,male?0x864847:0xbc4558);
+  oval(head,0,.053,-.05,.16,.181,.148,dye);
+  oval(head,0,.162,.039,.157,.085,.106,dye).rotation.z=.17;
+  if(hair==='Topuz')oval(head,0,.221,-.077,.098,.089,.099,dye);
+  if(hair==='Küt')oval(head,0,-.053,-.091,.18,.243,.105,dye);
+  const glasses=accessory==='Gözlük'||accessory==='İkisi';
+  if(glasses)box(head,0,.014,.175,.038,.008,.007,ink);
+  for(const s of [-1,1]){
+   const x=s*.058;
+   oval(head,x,.013,.14,.033,.021,.012,0xfff9ef);
+   oval(head,x,.013,.151,.016,.019,.006,ink);
+   oval(head,x-.004,.019,.157,.005,.005,.002,white);
+   oval(head,x,.056,.137,.041,male?.01:.006,.006,dye).rotation.z=-s*.14;
+   oval(head,s*.145,-.018,0,.024,.044,.024,skin);
+   if(hair==='Küt')oval(head,s*.151,-.035,.008,.041,.198,.076,dye);
+   else oval(head,s*.131,.085,.039,.028,.078,.051,dye).rotation.z=s*.24;
+   if(glasses){
+    mesh(head,new T.TorusGeometry(.045,.004,6,24),ink,x,.013,.174);
+    box(head,s*.112,.016,.091,.008,.009,.164,ink).rotation.y=-s*.18
+   }
+   if(accessory==='Küpe'||accessory==='İkisi'){
+    mesh(head,new T.TorusGeometry(.029,.005,6,20),metal,s*.154,-.079,.092);
+    oval(head,s*.154,-.111,.096,.011,.018,.011,white)
+   }
+  }
+ }
+ function makeAvatar(){
+  const {face,skin,apron}=save.avatar;
+  const male=face==='Erkek',body=group(scene),ink=0x251923;
+  body.name='player';body.visible=false;
+  characterHead(group(body,0,1.565,0),save.avatar);
+  for(const s of [-1,1]){
+   rod(body,s*.11,.45,0,.086,.8,ink,.068);
+   oval(body,s*.11,.07,.043,.087,.067,.15,dark);
+   oval(body,s*.224,1.15,0,.078,.208,.093,ink).rotation.z=s*.14;
+   oval(body,s*.268,.93,0,.058,.182,.064,skin);
+   oval(body,s*.269,.73,0,.049,.098,.063,skin)
+  }
+  rod(body,0,1.374,0,.077,.19,skin);
+  oval(body,0,1.095,0,male?.245:.218,.288,.132,ink);
+  rod(body,0,.86,0,.187,.43,apron,.25);
+  box(body,0,1.174,.125,.285,.24,.038,apron);
+  for(const s of [-1,1])box(body,s*.112,1.306,.087,.035,.154,.023,apron).rotation.x=-.54;
+  box(body,0,1.065,.185,.332,.026,.014,metal);
+  label(body,'BELLA',0,1.204,.146,.18,.054,'#31202a','#ffe1ae','Georgia',256);
+  body.traverse(o=>o.castShadow=false);
+  return body
+ }
+ function previewAvatar(target){
+  dispose(avatar);avatar=makeAvatar();
+  studio.add(avatar);avatar.visible=true;
+  const side=Math.min(canvas.width,canvas.height,target.width);
+  renderer.setViewport(0,0,side,side);
+  try{
+   renderer.render(studio,portrait);
+   target.getContext('2d').clearRect(0,0,target.width,target.height);
+   target.getContext('2d').drawImage(canvas,0,canvas.height-side,side,side,0,0,target.width,target.height)
+  }finally{
+   renderer.setViewport(0,0,canvas.width,canvas.height);
+   scene.add(avatar);avatar.visible=false;draw()
+  }
+ }
+ const mirrorFrustum=new T.Frustum(),viewMatrix=new T.Matrix4();
+ function reflection(view){
+  const panel=room.userData.mirror;
+  const near=view.position.distanceTo(panel.position)<3.6;
+  const visible=tour.enabled&&(near||save.shop.mirror)&&
+   mirrorFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)).intersectsObject(panel);
+  if(visible){
+   avatar??=makeAvatar();
+   tour.placeAvatar(avatar);avatar.visible=true
+  }
+  try{reflect(view,panel,visible)}
+  finally{if(avatar)avatar.visible=false}
+ }
  const reflect=salonMirror(T,renderer,scene);
  function draw(){
   if(!room?.userData.inner||canvas.parentNode!==host)return;
@@ -1615,8 +1705,20 @@ function makeRoom(host){
   }
   const view=animating&&closingIn?approachCamera:tour.enabled?tour.camera:camera;
   room.userData.inner.visible=tour.enabled;
+  room.userData.wing.visible=tour.enabled;
+  if(tour.enabled)for(const seat of room.userData.waiting){
+   const next=planner().order[slot()+seat.userData.wait];
+   seat.visible=next!==undefined;
+   if(!seat.visible)continue;
+   const who=visitor(next);
+   if(seat.userData.profile!==who){
+    dispose(seat.userData.body);
+    seat.userData.profile=who;
+    seat.userData.body=waitingGuest(seat,who)
+   }
+  }
   if(!transaction&&!animating&&person?.visible&&save.inChair)actor.glance(view.position);
-  reflect(view,room.userData.mirror,tour.enabled&&save.shop.mirror);
+  reflection(view);
   renderer.render(scene,view);
   if(tour.enabled){
    const center=targetAt({clientX:host.clientWidth/2,clientY:host.clientHeight/2});
@@ -1882,6 +1984,122 @@ function makeRoom(host){
   return slot;
  }
  const glow=()=>new T.MeshBasicMaterial({color:0xfff1c8});
+ // The annex is visible only from the walk-through camera.
+ function annex(inner){
+  const wing=group(inner),rose=0x924059,cream=0xf3dac3;
+  room.userData.wing=wing;
+  function portal(parent,x,z,title,open){
+   const frame=group(parent,x,0,z);frame.rotation.y=Math.PI;
+   frame.userData.use='rooms';
+   for(const s of [-1,1])box(frame,s*.86,1.29,0,.11,2.58,.24,metal);
+   box(frame,0,3.05,0,1.7,1.06,.17,cream);
+   box(frame,0,2.69,0,1.8,.34,.25,dark);
+   label(frame,title,0,2.69,.13,1.72,.24,'#392b2a','#ffe6bd','Georgia',512);
+   if(open)return;
+   box(frame,0,1.26,0,1.64,2.52,.1,rose);
+   box(frame,0,1.39,.06,1.39,1.95,.04,metal);
+   box(frame,0,1.39,.09,1.34,1.9,.04,rose);
+   label(frame,'Kilitli • Mağaza',0,1.58,.12,1.12,.22,'#392b2a','#ffe6bd','Georgia',256);
+   rod(frame,.59,1,.16,.032,.28,metal)
+  }
+  const expanded=rooms.some(r=>save.rooms[r.key]);
+  portal(wing,.65,3.04,'ODALAR',expanded);
+  if(!expanded)return;
+  function finish(p,width,depth,z,color){
+   box(p,0,-.052,z,width,.1,depth,0xc48d71);
+   box(p,0,3.63,z,width,.16,depth,cream);
+   for(const s of [-1,1]){
+    box(p,s*width/2,1.78,z,.12,3.56,depth,color);
+    box(p,s*(width/2-.07),.16,z,.04,.32,depth,dark)
+   }
+   rod(p,0,3.52,z,.42,.06,metal);rod(p,0,3.47,z,.37,.05,glow())
+  }
+  finish(wing,9,2.06,4.07,cream);
+  box(wing,0,.004,4.07,8.44,.01,1.19,rose);
+  for(const {key,x,name} of rooms){
+   const open=save.rooms[key];
+   portal(wing,x,5.1,name.split(' &')[0],open);
+   for(const s of [-1,1])box(wing,x+s*1.18,1.78,5.1,.65,3.56,.17,cream);
+   if(!open)continue;
+   const p=group(wing,x,0,5.1);
+   p.name=key;
+   finish(p,3,3.9,1.95,cream);
+   box(p,0,1.78,3.9,3,3.56,.13,key==='wash'?0x648780:rose);
+   const chair=(u,z,yaw,model='chairCushion')=>{
+    const seat=decorModel(p,{key:model,path:'assets/models/furniture/'+model+'.glb',height:.91});
+    seat.position.set(u,0,z);seat.rotation.y=yaw
+   };
+   if(key==='lounge'){
+    for(const s of [-1,1]){
+     chair(s*.67,3,Math.PI,'loungeChairRelax');
+     const guest=group(p,s*.67,0,2.96);
+     guest.rotation.y=Math.PI;
+     guest.userData.wait=s<0?1:2;
+     room.userData.waiting.push(guest)
+    }
+    rod(p,0,.012,1.53,.94,.02,metal);
+    rod(p,0,.025,1.53,.91,.01,rose);
+    label(p,save.sign||'MAISON  BELLA',0,2.19,3.82,2.12,.35,'#69293c','#ffe6bd').rotation.y=Math.PI
+   }else if(key==='wash'){
+    const unit=group(p,-.66,0,2.2);
+    rod(unit,0,.27,0,.32,.54,dark);
+    box(unit,0,.55,0,.77,.17,.8,rose);
+    box(unit,0,.88,.47,.76,.79,.15,rose).rotation.x=.29;
+    for(const s of [-1,1])box(unit,s*.39,.74,0,.09,.34,.68,dark);
+    rod(unit,0,.57,.91,.21,1.14,cream,.32);
+    const rim=[[0,0],[.25,0],[.44,.23],[.4,.24],[.32,.14],[.08,.06],[0,.06]];
+    mesh(unit,new T.LatheGeometry(rim.map(a=>new T.Vector2(...a)),32),white,0,1.12,.91);
+    rod(unit,0,1.19,.91,.05,.02,metal);
+    rod(unit,0,1.4,1.3,.025,.36,metal);
+    rod(unit,0,1.56,1.19,.025,.25,metal).rotation.x=Math.PI/2;
+    box(p,.67,.48,3.58,1.37,.96,.5,oak);
+    box(p,.67,.99,3.55,1.42,.07,.57,white);
+    box(p,.67,1.83,3.77,1.33,1.38,.09,metal);
+    box(p,.67,1.83,3.71,1.25,1.3,.04,finishes.glass(true));
+    rod(p,.93,1.21,3.49,.032,.35,dark);
+    rod(p,.93,1.39,3.49,.09,.34,rose,.05).rotation.z=Math.PI/2;
+    for(let i=0;i<3;i++)rod(p,.2+i*.14,1.16,3.51,.057,.27,[white,rose,metal][i])
+   }else{
+    box(p,0,.78,2,.74,.09,1.31,white);
+    for(const s of [-1,1]){
+     box(p,0,.38,2+s*.55,.61,.76,.12,metal);
+     chair(s*.74,2,-s*Math.PI/2);
+     box(p,s*.16,.91,2.28,.035,.17,.34,white)
+    }
+    box(p,0,1,2.28,.37,.05,.34,white);
+    box(p,0,.835,2.28,.34,.018,.34,0xad8ad9);
+    box(p,0,.97,2.11,.28,.016,.01,new T.MeshBasicMaterial({color:0xbc96ff}));
+    box(p,0,.965,2.28,.34,.025,.28,new T.MeshBasicMaterial({color:0xd8afff}));
+    oval(p,0,.85,1.72,.3,.07,.12,0xe4a293);
+    for(const y of [1.36,1.89]){
+     box(p,0,y,3.72,2.2,.055,.22,metal);
+     for(let i=-4;i<=4;i++){
+      rod(p,i*.23,y+.1,3.71,.063,.15,[0xf19189,white,0x702448,0xcf344a,0xb099db][(i+4+(y>1.5?2:0))%5]);
+      rod(p,i*.23,y+.24,3.71,.036,.13,dark)
+     }
+    }
+   }
+  }
+ }
+ function waitingGuest(seat,who){
+  const p=group(seat),index=baseIndex(who.request[0]),skin=skinColor(index);
+  const male=who.gender==='male',dye=hairPigment(index,who);
+  characterHead(group(p,0,1.25,0),{
+   face:male?'Erkek':'Kadın',skin,dye,hair:male?'Kısa':who.seed%2?'Topuz':'Küt'
+  });
+  const coat=seat.userData.wait===1?0x517470:0xba7455;
+  oval(p,0,.8,0,.21,.33,.14,coat);
+  rod(p,0,1.1,0,.07,.16,skin);
+  for(const side of [-1,1]){
+   oval(p,side*.107,.55,.18,.102,.093,.29,dark);
+   rod(p,side*.107,.29,.39,.077,.46,dark);
+   oval(p,side*.107,.08,.45,.09,.08,.16,dark);
+   oval(p,side*.204,.823,.069,.063,.239,.073,coat).rotation.x=-.35;
+   oval(p,side*.18,.637,.228,.053,.056,.135,skin)
+  }
+  p.traverse(o=>o.castShadow=false);
+  return p
+ }
  function build(){
   if(room?.userData.mirror)reflect(camera,room.userData.mirror,false);
   companions.clear();dispose(room);room=group(scene);
@@ -2089,6 +2307,11 @@ function makeRoom(host){
    fixture.add(lamp);room.userData.sconces.push(lamp)
   }
   room.userData.inner=interior(T,room,{group,box,rod,oval,mesh,label,finishes,metal,dark,white,oak,glow},refit);
+  room.userData.waiting=[];
+  annex(room.userData.inner);
+  room.userData.inner.traverse(o=>{
+   o.castShadow=false;
+  });
   for(const item of furniture)if(save.decor[item.key]){
    const piece=decorModel(room,item);
    piece.position.set(item.x,.005,item.z);piece.rotation.y=item.yaw||0;
@@ -2121,6 +2344,7 @@ function makeRoom(host){
   actor.spine.rotation.set(0,0,0);actor.head.rotation.set(0,0,0);
   person.updateMatrixWorld(true);
   room.userData.inner.visible=true;
+  room.userData.wing.visible=false;
   reflect(camera,room.userData.mirror,false);
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   return actor.head
@@ -2205,12 +2429,13 @@ function makeRoom(host){
   let object=hits.find(hit=>{
    let p=hit.object;while(p){if(!p.visible)return false;p=p.parent}return true
   })?.object;
+  if(tour.enabled&&object===room.userData.mirror&&tour.camera.position.distanceTo(object.position)<3.6)return 'avatar';
   while(object){if(object.userData.use)return object.userData.use;object=object.parent}
  }
  function interactionName(key){
   if(!transaction&&key.startsWith('pet:'))return companions.get(key.slice(4)).item.name+' · Sev / Mama ver';
   if(transaction)return key==='pos'?'POS':typeof key==='number'?key+' ₺':'Kasaya yaklaş';
-  return ({work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',room:'Tadilat',decor:'Dekorasyon',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
+  return ({work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',avatar:'Görünümümü Düzenle',rooms:'Dükkan Büyütme / Odalar',room:'Tadilat',decor:'Dekorasyon',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
  }
  function hover(e){
   const target=targetAt(e);
@@ -2245,6 +2470,7 @@ function makeRoom(host){
   }
   if(key?.startsWith('pet:'))return greetPet(key.slice(4));
   if(key==='work'||key==='station')$('#work').click();
+  else if(key==='avatar')avatarPanel();
   else if(key==='till')tillPanel();
   else if(key==='radio')radioPanel();
   else if(key==='sign')$('#salonName').click();
@@ -2282,7 +2508,7 @@ function makeRoom(host){
   }
  });
  build();
- return {scene,renderer,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){updatePayment(drawerStock(save.coins),[]);lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
+ return {scene,renderer,previewAvatar,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){updatePayment(drawerStock(save.coins),[]);lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
 }
 
 

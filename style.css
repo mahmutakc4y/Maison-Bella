@@ -566,6 +566,22 @@ body[data-ready] #loading{display:none}
  #brief.open #photoWish{max-height:30dvh}
  #brief.open #photoWish img{height:30dvh}
 }
+dialog:has(#avatarEditor){width:min(710px,95vw);padding:22px}
+#avatarEditor>div{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+#avatarEditor canvas{width:100%;border-radius:50% 50% 18px 18px;background:radial-gradient(#ffe5cf,#b17c72);border:2px solid var(--gold)}
+#avatarEditor fieldset{padding:0;border:0;margin:0 0 10px}
+#avatarEditor legend{color:var(--gold);font-size:13px;margin-bottom:4px}
+#avatarEditor fieldset button{display:inline-flex;background:#ffffff15;border-radius:18px;padding:5px 10px;font-size:13px;margin:2px 5px 2px 0;vertical-align:middle}
+#avatarEditor button[style]{width:30px;height:30px;border:1px solid #ffffff50}
+#avatarEditor button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:1px}
+#avatarDone{margin:12px auto 0}
+@media(max-width:640px){
+ #avatarEditor>div{grid-template-columns:1fr;gap:10px}
+ #avatarEditor canvas{width:min(46vw,24dvh);margin:auto}
+ #avatarEditor h2{font-size:25px}
+ #avatarEditor{text-align:center}
+ .dayGuests{flex-wrap:wrap}
+}
 /* Salon shop, scoped to the shared dialog only while the shop is open. */
 dialog:has(#showroom){
  --sr-ink:#371e29;--sr-second:#725360;--sr-paper:#fffaf3;--sr-lip:#822e44;--sr-rim:#c7987d52;

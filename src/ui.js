@@ -1,7 +1,7 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
  upgrades, hours, contracts, salonStock, serviceBrief, serviceNames, lightFilters, themes, costs, icons, icon,
- hardness, order, art, dialog, brief, stage, ring, opts, visitCache, petFullness, petCritical, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies
+ hardness, order, art, dialog, brief, stage, ring, opts, visitCache, petFullness, petCritical, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies, priceReplies, customerBudget
 } from './data.js';
 import {
  tone, petSound, petWarning, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
@@ -162,52 +162,90 @@ function wallet(){
  $('#salon').style.backgroundImage='url('+assets.salon+')';
  $('#salon').style.filter=['none','saturate(1.28) hue-rotate(-12deg)','brightness(1.18) saturate(.7)','hue-rotate(-32deg) brightness(.84)'][save.light];
 }
-function modelCardHtml(){
- return '<div class="modelPicker"><button aria-label="Önceki müşteri">'+icon('left')+'</button><img alt=""><button aria-label="Sonraki müşteri">'+icon('right')+'</button></div>'
-}
-function bindPicker(card,index,change){
- const model=faces[index];
- card.querySelector('img').src=assets[model.key];
- card.querySelector('img').alt=model.name;
- card.querySelectorAll('button').forEach((button,i)=>{
-  button.onclick=()=>change((index+faces.length+(i?1:-1))%faces.length)
- })
+function ensureStageGuestNav(){
+ const mainEl=$('main');
+ if(!mainEl)return null;
+ let prev=$('#freePrevGuest'),next=$('#freeNextGuest');
+ if(!prev){
+  prev=document.createElement('button');
+  prev.id='freePrevGuest';prev.type='button';prev.className='guestNavBtn prev';
+  prev.title='Önceki müşteri';prev.setAttribute('aria-label','Önceki müşteri');
+  prev.innerHTML=icon('left');
+  mainEl.appendChild(prev);
+ }
+ if(!next){
+  next=document.createElement('button');
+  next.id='freeNextGuest';next.type='button';next.className='guestNavBtn next';
+  next.title='Sonraki müşteri';next.setAttribute('aria-label','Sonraki müşteri');
+  next.innerHTML=icon('right');
+  mainEl.appendChild(next);
+ }
+ return {prev,next};
 }
 export function practicePanel(begin){
- let index=save.model;
- modal('<section id="practiceMenu"><div class="tag">Serbest çalışma</div><h2>Hizmet Seçimi</h2>'+
-  modelCardHtml()+'<h3></h3><p>Stok harcamadan, kendi tarzında çalış.</p>'+
-  [['makeup','Makyaj','brush'],['hair','Saç / Kuaför','spark'],['nails','Tırnak / Manikür','palette']].map(([key,name,symbol])=>
-   '<button class="secondary" data-practice="'+key+'" '+(key!=='makeup'&&!shopRoom?'disabled':'')+'>'+icon(symbol)+name+icon('right')+'</button>').join('')+
-  (!shopRoom?'<p>Saç ve manikür için WebGL gerekiyor.</p>':'')+'</section>');
- function select(i){
-  index=i;
-  bindPicker($('#practiceMenu .modelPicker'),i,select);
-  $('#practiceMenu h3').textContent=faces[i].name+' · '+(i+1)+' / '+faces.length
- }
- select(index);
+ const services=[
+  ['makeup','Makyaj','brush','Tüm ürünler, fırça uçları ve 3B yüz stüdyosu'],
+  ['hair','Saç / Kuaför','spark','Yıkama, bakım, boya, kesim ve şekillendirme'],
+  ['nails','Tırnak / Manikür','palette','Törpü, oje, bitiş, taş süsleme ve UV kurutma']
+ ];
+ modal('<section id="practiceMenu">'+
+  '<div class="tag">'+icon('spark')+' Serbest çalışma</div>'+
+  '<h2>Hizmet Seçimi</h2>'+
+  '<p class="pm-lead">Stok ve bütçe sınırı olmadan özgürce çalış. Sahnede oklarla müşteriler arasında tek tek geçiş yapabilirsin.</p>'+
+  '<div class="pm-cards">'+services.map(([key,name,symbol,desc])=>
+   '<button type="button" class="pm-card" data-practice="'+key+'" '+(key!=='makeup'&&!shopRoom?'disabled':'')+'>'+
+    '<span class="pm-ico">'+icon(symbol)+'</span>'+
+    '<span class="pm-copy"><b>'+name+'</b><small>'+desc+'</small></span>'+
+    '<span class="pm-go">'+icon('right')+'</span>'+
+   '</button>'
+  ).join('')+'</div>'+
+  (!shopRoom?'<p class="pm-note">Saç ve manikür hizmetleri için WebGL gerekiyor.</p>':'')+
+ '</section>');
  $$('[data-practice]').forEach(el=>el.onclick=()=>{
   const kind=el.dataset.practice;
-  const launch=()=>{dialog.close();begin(kind,index)};
-  if(kind==='makeup'&&save.studio.length&&index!==save.model)
-   confirmChange('Model değişsin mi?','Önceki serbest makyaj silinecek. Randevun korunur.',launch);
-  else launch()
- })
+  dialog.close();
+  begin(kind,save.model);
+ });
+}
+function switchFreeMakeupGuest(step){
+ const nextIdx=(save.model+faces.length+step)%faces.length;
+ const apply=()=>{
+  save.model=nextIdx;save.studioPerson=null;save.studio=[];
+  if(dialog.open)dialog.close();
+  tone(540);
+  start();
+ };
+ if(actions.length)confirmChange('Müşteri değişsin mi?','Mevcut serbest çalışmanın yerini yeni müşteri alacak. Randevun korunur.',apply);
+ else apply();
 }
 function clientUI(){
  active($('#career'),!save.mode);active($('#free'),!!save.mode);
+ const nav=ensureStageGuestNav();
+ if(nav){
+  const showStageNav=!!(save.mode&&$('#shop').hidden);
+  nav.prev.hidden=nav.next.hidden=!showStageNav;
+  nav.prev.onclick=()=>switchFreeMakeupGuest(-1);
+  nav.next.onclick=()=>switchFreeMakeupGuest(1);
+ }
  if(save.mode){
-  brief.innerHTML='<div class="tag">'+icon('spark')+'Serbest · Makyaj</div><h1>'+actorName()+'</h1>'+modelCardHtml();
-  brief.insertAdjacentHTML('beforeend','<button id="randomGuest" class="secondary">'+icon('spark')+' Yeni yüz</button><button id="looks" class="secondary">'+icon('spark')+' Stil kataloğu</button>');$('#looks').onclick=lookbook;
+  const idx=save.studioPerson?'Özel yüz':'Model '+(save.model+1)+' / '+faces.length;
+  brief.innerHTML='<div id="freeCard">'+
+   '<div class="tag">'+icon('spark')+' Serbest · Makyaj</div>'+
+   '<h1>'+actorName()+'</h1>'+
+   '<div class="subtitle">'+idx+' · Stok sınırsız</div>'+
+   '<p class="fc-hint">Müşteri değiştirmek için sahnedeki <b>&lt;</b> ve <b>&gt;</b> oklarını kullan.</p>'+
+   '<div class="fc-actions">'+
+    '<button type="button" id="freeSwitchService" class="secondary">'+icon('brush')+' Hizmet seç</button>'+
+    '<button type="button" id="looks" class="secondary">'+icon('spark')+' Stil kataloğu</button>'+
+    '<button type="button" id="randomGuest" class="secondary">'+icon('orbit')+' Rastgele yüz</button>'+
+   '</div>'+
+  '</div>';
+  $('#freeSwitchService').onclick=()=>$('#free').click();
+  $('#looks').onclick=lookbook;
   $('#randomGuest').onclick=()=>{
-   const roll=()=>{const v=visit(1+Math.floor(Math.random()*1000000),Math.floor(Math.random()*16));save.model=v.request[0];save.studioPerson=v;save.studio=[];dialog.close();start()};
+   const roll=()=>{const v=visit(1+Math.floor(Math.random()*1000000),Math.floor(Math.random()*16));save.model=v.request[0];save.studioPerson=v;save.studio=[];if(dialog.open)dialog.close();start()};
    if(actions.length)confirmChange('Yeni yüz oluşturulsun mu?','Serbest çalışmanın yerini yeni yüz alacak. Randevun korunur.',roll);else roll()
   };
-  bindPicker(brief.querySelector('.modelPicker'),save.model,i=>{
-   if(i===save.model&&!save.studioPerson)return;
-   const change=()=>{save.model=i;save.studioPerson=null;save.studio=[];start();dialog.close()};
-   if(actions.length)confirmChange('Model değişsin mi?','Bu serbest çalışmanın yerini yeni model alacak.',change);else change();
-  });
  }else{
   photoBrief();
  }
@@ -316,10 +354,11 @@ function tillPanel(day=currentDay()){
  const spent=all.reduce((n,e)=>n+Math.max(0,-e.amount),0);
  const bill=e=>{
   const info=pastGuest(e),[index,title]=info.request,client=customerData(info);
-  const service=e.type==='service';
-  const caption=service?client.name+' · '+(serviceNames[e.service]||title):e.type==='challenge'?'Gün sonu primi':e.type==='light'?'Salon ışığı':expenseNames[e.type]||upgrades.find(a=>a[0]===e.type)?.[1]||'Ekipman';
+  const service=e.type==='service',rejected=e.type==='rejected';
+  const caption=service||rejected?client.name+' · '+(serviceNames[e.service]||title):e.type==='challenge'?'Gün sonu primi':e.type==='light'?'Salon ışığı':expenseNames[e.type]||upgrades.find(a=>a[0]===e.type)?.[1]||'Ekipman';
   const payTag=e.payment==='card'?' · Kart':e.payment==='cash'?' · Nakit':'';
-  return '<div class="row bill"><span>'+caption+(service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+(e.tip?' · Bahşiş '+e.tip+' ₺':'')+payTag+'</small>':'')+'</span><b class="'+(e.amount<0?'outgoing':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
+  const sub=service?'<small>%'+e.rating+' memnuniyet'+(e.bonus?' · Ek istek +25 ₺':'')+(e.tip?' · Bahşiş '+e.tip+' ₺':'')+payTag+'</small>':rejected?'<small>Fiyat teklifi reddedildi ('+e.offered+' ₺)</small>':'';
+  return '<div class="row bill"><span>'+caption+sub+'</span><b class="'+(e.amount<0?'outgoing':rejected?'':'gold')+'">'+(e.amount>0?'+':'')+e.amount+' ₺</b></div>'
  };
  modal('<h2>Kasa defteri</h2><div class="row"><b>Bakiye</b><h3 class="gold">'+save.coins.toLocaleString('tr-TR')+' ₺</h3></div>'+
  '<div class="row daybar"><button id="lastDay" aria-label="Önceki gün" '+(!day||!save.ledger.some(e=>dayOf(e.round)<day)?'disabled':'')+'>'+icon('left')+'</button><b>Gün '+(day+1)+'</b><button id="laterDay" aria-label="Sonraki gün" '+(day>=currentDay()?'disabled':'')+'>'+icon('right')+'</button></div>'+
@@ -389,6 +428,16 @@ function prestigeIncome(index,rating=100,count=visitor(index).request[3].length)
  const decor=rating>=72?furniture.filter(item=>save.decor[item.key]).length+(save.rooms.lounge?5:0):0;
  return decor+(s.espresso&&rating>=80?8:0)+(s.cabinet&&count>=4&&rating>=72?15:0)+(s.camera&&rating>=95?20:0)
 }
+export function baseServicePrice(index=jobNumber(),makeupOnly=false){
+ const kind=makeupOnly?null:serviceFor(index)?.kind;
+ if(kind==='hair'||kind==='nails'){
+  const base=kind==='hair'?138:108;
+  return Math.round(base*(1+save.rank*.15)*multiplier());
+ }
+ const count=visitor(index).request[3].length;
+ const gross=22+count*10+(kind==='combo'?145:0);
+ return Math.round(gross*(1+save.rank*.15)*multiplier());
+}
 export function maxPrice(id){
  return payout(id)+(serviceFor(id)?.kind==='combo'?65:25)
 }
@@ -403,6 +452,30 @@ function payout(index,rating=100,makeupOnly=false){
  const gross=(22+count*10+(kind==='combo'?145:0))*quality**1.75;
  return Math.round(gross*(1+save.rank*.15)*multiplier())+prestigeIncome(index,rating,count)
 }
+function calculateFinalBill(rating,{kind='makeup',combo=false,extra=0}={}){
+ const idx=jobNumber();
+ const isSalonService=kind==='hair'||kind==='nails';
+ const count=isSalonService?0:visitor(idx).request[3].length;
+ const prestige=prestigeIncome(idx,rating,count);
+ const baseFair=baseServicePrice(idx,!isSalonService&&!combo);
+ if(typeof save.agreedPrice==='number'&&save.agreedPrice>0){
+  const agreed=save.agreedPrice;
+  const fee=rating>=72?agreed:Math.round(agreed*clamp(rating/72,.35,1));
+  let tip=0;
+  if(combo)tip=rating>=93?40:rating>=72?24:0;
+  else if(isSalonService)tip=rating>=93?25:rating>=72?12:0;
+  else tip=rating>=93?18:rating>=80?10:0;
+  if(rating>=85&&agreed<=baseFair)tip+=5;
+  return {fee,tip,prestige,extra,money:fee+tip+prestige+extra,agreed};
+ }
+ if(isSalonService||combo){
+  const tip=rating>=93?(combo?40:25):rating>=72?(combo?24:12):0;
+  const totalPayout=payout(idx,rating);
+  return {fee:totalPayout-prestige,tip,prestige,extra,money:totalPayout+tip+extra,agreed:null};
+ }
+ const totalPayout=payout(idx,rating,true);
+ return {fee:totalPayout-prestige,tip:0,prestige,extra,money:totalPayout+extra,agreed:null};
+}
 function settle(money,rating,bonus,stars,payment='',tip=0){
  const day=currentDay();
  if(save.ledger.some(e=>e.round===save.round&&e.type==='service'))return false;
@@ -415,8 +488,109 @@ function settle(money,rating,bonus,stars,payment='',tip=0){
   if(progress>=offer.target&&!reward)bookEntry('challenge',offer.amount);
   save.closing={day,deal:planner().deal}
  }
- delete save.service;save.round++;save.booking=[];save.inChair=false;
+ delete save.service;delete save.agreedPrice;save.round++;save.booking=[];save.inChair=false;
  persist();return true
+}
+function rejectAppointment(offeredPrice){
+ const day=currentDay();
+ const entry={type:'rejected',amount:0,rating:0,bonus:0,offered:offeredPrice,round:save.round,job:jobNumber()};
+ const kind=serviceFor()?.kind;
+ if(kind)entry.service=kind;
+ save.ledger.unshift(entry);
+ save.ledger.length=Math.min(96,save.ledger.length);
+ if(slot()===capacity()-1){
+  const {offer,progress,reward}=dayScore();
+  if(progress>=offer.target&&!reward)bookEntry('challenge',offer.amount);
+  save.closing={day,deal:planner().deal}
+ }
+ delete save.service;delete save.agreedPrice;save.round++;save.booking=[];save.inChair=false;
+ persist();return true
+}
+let shopSpeechTimer=0;
+function showShopSpeech(guest,text,mood='accept'){
+ let el=$('#shopSpeech');
+ if(!el){
+  el=document.createElement('aside');
+  el.id='shopSpeech';
+  el.className='glass';
+  el.setAttribute('role','status');
+  el.innerHTML='<img alt=""><div><small></small><p></p></div>';
+  el.onclick=()=>el.classList.remove('show');
+  $('#shop').appendChild(el);
+ }
+ const faceIdx=guest?.request?.[0]??0;
+ el.dataset.mood=mood;
+ el.querySelector('img').src=assets[faces[faceIdx].key];
+ el.querySelector('img').alt=guest?.name||'';
+ el.querySelector('small').textContent=guest?.name||'Müşteri';
+ el.querySelector('p').textContent='“'+text+'”';
+ el.classList.remove('show');
+ void el.offsetWidth;
+ el.classList.add('show');
+ clearTimeout(shopSpeechTimer);
+ shopSpeechTimer=setTimeout(()=>el.classList.remove('show'),mood==='reject'?4200:3200);
+}
+function priceOfferPanel(onAccept,onReject){
+ const guest=visitor(),order=serviceFor(),kind=order?.kind||'makeup';
+ const base=baseServicePrice(jobNumber());
+ const budget=customerBudget(guest,base,kind);
+ const minPrice=Math.max(10,Math.round(base*.5));
+ const maxOffer=Math.max(base+60,Math.round(base*2.2));
+ const presets=[
+  ['İndirimli',Math.max(minPrice,Math.round(base*.85))],
+  ['Normal',base],
+  ['Özel',Math.round(base*1.15)],
+  ['Premium',Math.round(base*1.35)],
+  ['Lüks',Math.round(base*1.65)]
+ ];
+ let offer=base;
+ const title=order?order.name+' · '+order.detail:guest.request[1];
+ const pickReply=(list,price)=>list[Math.floor(Math.random()*list.length)].replaceAll('{price}',String(price));
+ modal('<section id="priceOffer">'+
+  '<div class="tag">Fiyat Teklifi · '+hours[slot()]+'</div>'+
+  '<div class="po-guest"><img alt="'+guest.name+'" src="'+assets[faces[guest.request[0]].key]+'"><div><h2>'+guest.name+'</h2><small>'+title+'</small></div></div>'+
+  '<p class="po-clue">'+budget.clue+'</p>'+
+  '<div class="po-presets">'+presets.map(([label,val])=>'<button type="button" class="secondary" data-preset="'+val+'"><span>'+label+'</span><b>'+val+' ₺</b></button>').join('')+'</div>'+
+  '<div class="po-control">'+
+   '<label for="offerRange"><span>Teklifin</span><input id="offerRange" type="range" min="'+minPrice+'" max="'+maxOffer+'" step="1" value="'+offer+'"><output>'+offer+' ₺</output></label>'+
+   '<div class="po-num"><label for="offerInput">Manuel tutar (₺)</label><input id="offerInput" type="number" min="'+minPrice+'" max="'+Math.max(maxOffer*2,999)+'" step="1" value="'+offer+'"></div>'+
+  '</div>'+
+  '<p class="po-note">Standart tarife: <b>'+base+' ₺</b>. Fiyat bütçesini çok aşarsa müşteri reddedip salondan ayrılır; yüksek kaliteyle tamamlarsan bahşiş kazanırsın.</p>'+
+  '<div class="actions"><button type="button" id="offerCancel" class="secondary">Vazgeç</button><button type="button" id="offerSend" class="primary">Teklif et · '+offer+' ₺</button></div>'+
+ '</section>');
+ const range=$('#offerRange'),num=$('#offerInput'),send=$('#offerSend');
+ function sync(val,fromInput=false){
+  offer=Math.max(5,Math.round(Number(val)||base));
+  const clampedRange=clamp(offer,minPrice,maxOffer);
+  range.value=clampedRange;
+  range.style.setProperty('--fill',100*(clampedRange-minPrice)/(maxOffer-minPrice)+'%');
+  range.nextElementSibling.textContent=offer+' ₺';
+  if(!fromInput)num.value=offer;
+  send.textContent='Teklif et · '+offer+' ₺';
+  $$('#priceOffer [data-preset]').forEach(b=>b.classList.toggle('active',+b.dataset.preset===offer));
+ }
+ sync(base);
+ range.oninput=()=>sync(+range.value);
+ num.oninput=()=>{if(num.value!=='')sync(+num.value,true)};
+ num.onchange=()=>sync(num.value);
+ $$('#priceOffer [data-preset]').forEach(b=>b.onclick=()=>{sync(+b.dataset.preset);tone(480)});
+ $('#offerCancel').onclick=()=>dialog.close();
+ $('#offerSend').onclick=()=>{
+  const offered=Math.max(5,Math.round(Number(num.value)||offer));
+  dialog.close();
+  if(offered>budget.maxBudget){
+   const msg=pickReply(priceReplies.rejected,offered);
+   tone(310);tone(215,.13);
+   showShopSpeech(guest,msg,'reject');
+   onReject(offered,msg);
+  }else{
+   const pool=offered<=budget.ideal?priceReplies.accepted:priceReplies.stretched;
+   const msg=pickReply(pool,offered);
+   tone(660);tone(820,.09);
+   showShopSpeech(guest,msg,'accept');
+   onAccept(offered,budget.ideal,msg);
+  }
+ };
 }
 function displayHour(){return save.closing?4:slot()}
 function updateClock(){
@@ -442,8 +616,10 @@ function schedulePanel(){
  const row=(id,i)=>{
   const info=visitor(id),[idx,title]=info.request,client=customerData(info),active=slot()===i;
   const service=serviceFor(id);
-  const receipt=score.services.find(e=>e.round===save.round-slot()+i);
-  const tag=i<slot()?(receipt?'%'+receipt.rating+' · '+receipt.amount+' ₺':'Tamamlandı'):(active?(ready?'Sırada':'Koltukta'):'En fazla '+maxPrice(id)+' ₺');
+  const roundForSlot=save.round-slot()+i;
+  const receipt=score.services.find(e=>e.round===roundForSlot);
+  const wasRejected=!receipt&&entries(today.day).some(e=>e.round===roundForSlot&&e.type==='rejected');
+  const tag=i<slot()?(receipt?'%'+receipt.rating+' · '+receipt.amount+' ₺':wasRejected?'Reddedildi':'Tamamlandı'):(active?(ready?'Sırada':'Koltukta'):'Tarife ~'+baseServicePrice(id)+' ₺');
   return '<div class="booking'+(active?' current':'')+'"><time>'+hours[i]+'</time><img alt="" src="'+assets[client.key]+'"><div><b>'+client.name+'</b><small>'+(service?service.name+' · '+service.detail:title)+'</small></div>'+
    (i>slot()&&ready?'<button class="secondary" data-first="'+i+'" title="'+client.name+' için randevuyu öne al">Öne al</button>':'<em>'+tag+'</em>')+
    ''+'</div>'
@@ -451,7 +627,7 @@ function schedulePanel(){
  modal('<h2>Ajanda <i>· Gün '+(today.day+1)+'</i></h2>'+showTarget(score)+
  ((!slot()&&ready)?'<button class="secondary" id="changeDeal">Günün hedefini seç</button>':'')+
  '<div id="daySlots">'+today.order.map(row).join('')+'</div>'+
- '<div class="row"><small>'+visitor().name+' için en fazla '+maxPrice(jobNumber())+' ₺</small><button class="primary" id="appointment">'+$('#work').textContent+'</button></div>');
+ '<div class="row"><small>'+visitor().name+' · Tarife ~'+baseServicePrice(jobNumber())+' ₺</small><button class="primary" id="appointment">'+$('#work').textContent+'</button></div>');
  $$('[data-first]').forEach(el=>el.onclick=()=>makeFirst(+el.dataset.first));
  if($('#changeDeal'))$('#changeDeal').onclick=()=>chooseContract();
  $('#appointment').onclick=()=>{dialog.close();$('#work').click()}
@@ -1481,10 +1657,12 @@ function checkoutPanel({money,rating,ticket,onComplete}){
  hud.id='counterPay';hud.className='glass';
  $('#shop').append(hud);
  const total=()=>tray.reduce((a,b)=>a+b,0);
- let closed=false,handing=false;
+ let closed=false,handing=false,focused=!shopRoom,posInput='',posWarning='',posStatus='idle',drawerSynced=false;
+ const payControls=new AbortController();
  function finish(short=false){
   if(closed||ticket!==save.round)return;
   closed=true;
+  payControls.abort();
   const received=paid-total();
   hud.textContent=short?changeReplies[Number(rating>=72)]:'Ödeme alındı · '+received+' ₺';
   tone(880);
@@ -1494,10 +1672,72 @@ function checkoutPanel({money,rating,ticket,onComplete}){
    onComplete(card?'card':'cash',received);
   },short?2400:650);
  }
+ function syncPosScreen(){
+  if(!card)return;
+  const text=posStatus==='ok'?'ONAY ✓':posStatus==='error'?'HATA!':(posInput||'0')+' ₺';
+  const bg=posStatus==='ok'?'#1c7a52':posStatus==='error'?'#9c2d3c':'#106554';
+  shopRoom?.updatePosDisplay?.(text,bg);
+ }
+ function handlePosKey(action){
+  if(closed||!card||!focused)return;
+  if(/^[0-9]$/.test(action)){
+   if(posInput.length>=4)return;
+   posInput=posInput==='0'?action:posInput+action;
+   posStatus='idle';posWarning='';
+   tone(520+Number(action)*28,0,.055,.04);
+   syncPosScreen();renderHud();return;
+  }
+  if(action==='back'){
+   posInput=posInput.slice(0,-1);
+   posStatus='idle';posWarning='';
+   tone(380,0,.055,.04);
+   syncPosScreen();renderHud();return;
+  }
+  if(action==='clear'){
+   posInput='';
+   posStatus='idle';posWarning='';
+   tone(340,0,.055,.04);
+   syncPosScreen();renderHud();return;
+  }
+  if(action==='ok'){
+   const entered=parseInt(posInput,10);
+   if(!posInput||Number.isNaN(entered)||entered<=0){
+    posStatus='error';
+    posWarning='“Tutarı POS cihazına girip onayla lütfen ('+money+' ₺).”';
+    tone(220);syncPosScreen();renderHud();return;
+   }
+   if(entered<money){
+    posStatus='error';
+    posWarning='“Eksik tutar girdin! Hesap '+money+' ₺ olmalı, tekrar girer misin?”';
+    posInput='';tone(220);syncPosScreen();renderHud();return;
+   }
+   if(entered>money){
+    posStatus='error';
+    posWarning='“Fazla tutar girdin! Hesap '+money+' ₺, düzeltip tekrar girer misin?”';
+    posInput='';tone(220);syncPosScreen();renderHud();return;
+   }
+   posStatus='ok';posWarning='';
+   syncPosScreen();
+   finish();
+  }
+ }
+ if(card){
+  window.addEventListener('keydown',e=>{
+   if(closed||!focused||dialog.open)return;
+   if(e.key>='0'&&e.key<='9'){e.preventDefault();handlePosKey(e.key)}
+   else if(e.key==='Backspace'){e.preventDefault();handlePosKey('back')}
+   else if(e.key==='Delete'||e.key.toLowerCase()==='c'){e.preventDefault();handlePosKey('clear')}
+   else if(e.key==='Enter'){e.preventDefault();handlePosKey('ok')}
+  },{signal:payControls.signal});
+ }
  function select(key){
   if(closed||handing)return;
   if(card){
-   if(key==='pos')finish();
+   if(typeof key==='string'&&key.startsWith('pos:'))handlePosKey(key.slice(4));
+   else if(key==='pos'&&focused){
+    posWarning='Tutarı POS tuşlarına veya klavyeden girip Onayla’ya bas ('+money+' ₺).';
+    renderHud();
+   }
    return;
   }
   if(key==='undo'&&tray.length)stock[tray.pop()]++;
@@ -1516,25 +1756,47 @@ function checkoutPanel({money,rating,ticket,onComplete}){
   }
   update();
  }
- function update(){
+ function renderHud(){
+  if(card){
+   hud.classList.add('posMode');
+   const keys=['1','2','3','4','5','6','7','8','9','clear','0','back'];
+   const labels={'clear':'C','back':'⌫'};
+   hud.innerHTML='<div class="posHead"><strong>Hesap '+money+' ₺</strong><span>Kart · Tutarı POS’a gir</span></div>'+
+    '<div class="posDisplay'+(posStatus==='error'?' err':'')+'">'+(posInput?posInput+' ₺':'0 ₺')+'</div>'+
+    (posWarning?'<p class="posWarn" role="alert">'+posWarning+'</p>':'')+
+    '<div class="posKeypad">'+keys.map(k=>'<button type="button" data-key="pos:'+k+'" class="'+(k==='clear'?'posClear':k==='back'?'posBack':'')+'">'+(labels[k]||k)+'</button>').join('')+'</div>'+
+    '<button type="button" class="posSubmit" data-key="pos:ok">Onayla · Enter</button>';
+   return;
+  }
+  hud.classList.remove('posMode');
   const due=paid-money-total();
-  hud.innerHTML='<strong>Hesap '+money+' ₺</strong> · '+(card?'Kart · POS’a dokunarak onayla':
+  hud.innerHTML='<strong>Hesap '+money+' ₺</strong> · '+
    'Nakit '+paid+' ₺ · Para üstü '+(paid-money)+' ₺ · Elimde '+total()+' ₺'+
    '<div><button data-key="undo" '+(tray.length?'':'disabled')+'>Geri al</button>'+
-   (due?'<button data-key="forgive">Bozuk yok, hakkını helal et bacım</button>':'<button data-key="give">Teslim et</button>')+'</div>');
-  if(shopRoom)shopRoom.updatePayment(stock,tray);
-  else hud.innerHTML+='<div>'+(card?'<button data-key="pos">POS</button>':cashValues.map(d=>'<button data-key="'+d+'">'+d+' ₺ ×'+stock[d]+'</button>').join(''))+'</div>';
+   (due?'<button data-key="forgive">Bozuk yok, hakkını helal et bacım</button>':'<button data-key="give">Teslim et</button>')+'</div>';
+  if(!shopRoom)hud.innerHTML+='<div>'+cashValues.map(d=>'<button data-key="'+d+'">'+d+' ₺ ×'+stock[d]+'</button>').join('')+'</div>';
+ }
+ function update(){
+  focused=true;
+  renderHud();
+  if(shopRoom){
+   if(!card||!drawerSynced){
+    drawerSynced=true;
+    shopRoom.updatePayment(stock,tray);
+   }
+   if(card)syncPosScreen();
+  }
  }
  hud.onclick=e=>{
-  const key=e.target.dataset.key;
+  const btn=e.target.closest('[data-key]');
+  const key=btn?.dataset.key;
   if(key==='focus')shopRoom.focusPayment();
-  else if(key)select(Number(key)||key);
+  else if(key)select(/^\d+$/.test(key)?Number(key):key);
  };
  if(!shopRoom)return update();
  hud.textContent='Müşteri kasaya geliyor…';
  shopRoom.beginPayment(card?['Kart']:decomposeCash(paid),money,select,()=>{
   hud.innerHTML='<button data-key="focus">Kasaya yaklaş</button>';
-
  },update);
 }
 
@@ -1603,7 +1865,7 @@ export {
  hideGuide, showGuide, options, sliders, toolsUI, progress, wallet, clientUI, layerPanel,
  canUse, tipParams, tipPreview, tipPanel, bookEntry, tillPanel,
  currentDay, slot, planner, jobNumber, entries, dailyOffer, dayScore,
- prestigeIncome, payout, settle, displayHour, updateClock, makeFirst,
+ prestigeIncome, payout, calculateFinalBill, settle, rejectAppointment, showShopSpeech, priceOfferPanel, displayHour, updateClock, makeFirst,
  showTarget, schedulePanel, chooseContract, evening,
  visitor, customerData, pastGuest, lookSteps, makeCard, photoBrief,
  showroomFacts, showroomArt, showroom, idealPhoto, unlockRoom

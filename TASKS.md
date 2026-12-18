@@ -102,3 +102,13 @@ Ayna modu duvar içine giren kamera hatasından arındırılıp gerçek zamanlı
 Sol alttaki yön okları (`#walkPad`) tamamen kaldırıldı. İlk koltuk ekranında ve "Koltuğa dön" ekranında `Esc` tuşunun ürün seçip yakınlaşması hatası giderilerek doğrudan dükkâna dönüş sağlandı. Üst bardaki sabit `12` yenileme sayacı mağazadaki tüm ekipman, tadilat, dekorasyon ve oda kalemlerinin toplamına göre otomatik hesaplanan dinamik sayaca (`20`) dönüştürüldü.
 
 JavaScript sözdizimi ve Edge/WebGL 2 kontrolleri geçti. Gerçekçi makyaj katmanlama ve harmanlama, ön/yan profil 3B raycast, bekleme ve koltuk müşterilerinde GLB kafa/materyal, omuz üstü canlı ayna yansıması ve avatar değişikliği, duvar arkası raycast engeli, `#walkPad` kaldırılması, `Esc` tuşu ve dinamik `0/20`–`6/20` yenileme sayacı sınandı.
+
+## Paket 10 — Küçük kasa/POS, manuel fiyat teklifi ve yeni serbest çalışma modu
+
+- [x] **29. Küçültülmüş 3B kasa/POS, manuel POS tutar girişi, müşteri bütçe/reddetme mekaniği ve sıfırdan yeni Serbest Çalışma modu** — Tezgâhtaki 3B kasa çekmecesi (`0.50` ölçek) ve POS cihazı (`0.37` toplam ölçek) masaüstü oranlarına küçültüldü; ödeme odağı kamerası kasa ve POS'u ayrı ayrı yakınlaştıracak şekilde ayarlandı. Kartlı ödemelerde otomatik çekim kaldırılıp 3B POS tuş takımı, ekran tuş takımı ve klavye rakamları (`0`–`9`, `Backspace`, `C`, `Enter`) ile manuel tutar girişi eklendi; eksik veya fazla tutar girildiğinde müşteri uyarıp tekrar giriş ister.
+
+Her müşteriye hizmet türü ve etkinlik profiline göre gizli bir bütçe aralığı (`customerBudget`) tanımlandı. Hizmete başlamadan önce açılan Fiyat Teklifi ekranında hazır fiyat butonları, kaydırıcı ve manuel sayı girişiyle ücret teklif edilir; bütçe sınırını aşan tekliflerde müşteri tepki verip salondan ayrılır (`rejected` kaydıyla ajandada ve defterde işlenir), kabul edilen makul/bütçe içi fiyatlarda hizmet başlar ve yüksek kaliteyle tamamlandığında bahşiş eklenir.
+
+Eski Serbest Çalışma arayüzü ve kenar müşteri listesi kaldırılarak Randevu ekranıyla uyumlu yeni tasarım oluşturuldu. "Serbest" butonunda açılan sade **Hizmet Seçimi** ekranından **Makyaj**, **Saç / Kuaför** veya **Tırnak / Manikür** seçilir; üç hizmette de seçili müşterinin sağında ve solunda yer alan `<` ve `>` ok butonlarıyla müşteriler arasında tek tek geçiş yapılır.
+
+JavaScript sözdizimi (`node --check`) ve Edge/WebGL 2 doğrulaması geçti: küçültülmüş 3B kasa/POS, kartlı ödemede eksik/fazla tutar uyarısı ve doğru tutarla tahsilat, fiyat teklifi reddi + salondan ayrılma + ajanda durumu, teklif kabulü + bakiye aktarımı, yeni Hizmet Seçimi ekranı, üç serbest hizmette `<` / `>` müşteri geçişleri ve 390×844 mobil görünüm hatasız sınandı.

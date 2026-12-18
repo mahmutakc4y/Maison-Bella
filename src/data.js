@@ -645,6 +645,49 @@ export const changeReplies=[
  'Haha, helal olsun bacım! Güzelliğime sayalım.'
 ];
 
+export const priceReplies={
+ accepted:[
+  'Harika, {price} ₺ çok uygun! Hemen başlayalım.',
+  'Çok makul bir fiyat, {price} ₺ benim için tamamdır!',
+  'Süper, {price} ₺ anlaştık! Koltuğa geçiyorum.',
+  'Bu fiyata bayıldım ({price} ₺), ellerine güveniyorum!'
+ ],
+ stretched:[
+  'Biraz yüksek ama işine güveniyorum, {price} ₺ kabul!',
+  'Bütçemin sınırında ama değeceğine eminim, {price} ₺ olsun.',
+  'Normalden biraz fazla ama hadi {price} ₺ anlaşalım, özenli olsun!',
+  'Tamam, {price} ₺ verebilirim; yeter ki harika görüneyim.'
+ ],
+ rejected:[
+  '{price} ₺ mı?! Bütçemi çok aşıyor, kusura bakma başka yere bakacağım.',
+  'Üzgünüm, {price} ₺ benim için çok pahalı. Başka bir zaman görüşürüz.',
+  'Bu fiyat bütçemin çok üstünde ({price} ₺). Kalkıp gideyim en iyisi.',
+  'Vay canına, {price} ₺ fazla uçuk oldu! Teşekkürler, iyi günler.'
+ ]
+};
+
+export function customerBudget(guest,basePrice,kind='makeup'){
+ const title=(guest?.request?.[1]||guest?.theme||'').toLocaleLowerCase('tr-TR');
+ const name=guest?.name||'';
+ let h=((guest?.seed||17)*2654435761)>>>0;
+ for(let i=0;i<name.length;i++)h=(Math.imul(h^name.charCodeAt(i),16777619))>>>0;
+ for(let i=0;i<kind.length;i++)h=(Math.imul(h^kind.charCodeAt(i),16777619))>>>0;
+ const u=(h%1000)/1000;
+ const luxury=/kırmızı halı|opera|gala|düğün|nişan|gelin|moda|kapak|sahne|ödül|balo|klip|konser|yıldönümü|boğazda/.test(title);
+ const frugal=/kahvaltı|kahve|piknik|bahar|güneşli|sahil|çiçek|gündüz/.test(title);
+ const tier=luxury?'luxury':frugal?'frugal':'balanced';
+ const [flexMin,flexMax]=luxury?[.24,.48]:frugal?[.08,.22]:[.14,.32];
+ const kindBonus=kind==='combo'?.05:kind==='hair'?.03:kind==='nails'?.01:0;
+ const flex=flexMin+u*(flexMax-flexMin)+kindBonus;
+ const ideal=Math.max(15,Math.round(basePrice));
+ const minFair=Math.max(10,Math.round(ideal*.78));
+ const maxBudget=Math.max(ideal+8,Math.round(ideal*(1+flex)));
+ const clue=luxury?'Özel bir davet için geliyor; bütçesi esnek görünüyor.':
+  frugal?'Günlük bir görünüm arıyor; fiyata karşı hassas olabilir.':
+  'Kaliteli bir iş için dengeli bir bütçe ayırmış görünüyor.';
+ return {ideal,minFair,maxBudget,tier,clue};
+}
+
 // Accessories are reusable. Rinsing uses tap water, grooming only wears tools.
 export const salonStock={
  shampoo:['Şampuan',9],mask:['Saç maskesi',12],dye:['Kuaför boyası',16],

@@ -1529,7 +1529,9 @@ function makeRoom(host){
   tour.resize();camera.zoom=1;Object.assign(camera,{left:-y*a,right:y*a,top:y,bottom:-y});
   camera.position.set(15*Math.sin(angle),1.25+15*Math.tan(tilt),1.65+15*Math.cos(angle));camera.lookAt(0,1.25,1.65);camera.updateProjectionMatrix();draw()
  }
- let counter,contents,terminal,transaction,fromDesk=false,tillHand=null,handPickup=0,handDelivery=0,prevHeldCount=0;
+ let counter,contents,terminal,posScreen,transaction,fromDesk=false,tillHand=null,handPickup=0,handDelivery=0,prevHeldCount=0;
+ const POS_KEYS=['1','2','3','4','5','6','7','8','9','clear','0','ok'];
+ const POS_LABELS=['1','2','3','4','5','6','7','8','9','C','0','✓'];
  const tillCamera=new T.PerspectiveCamera(38,1,.02,20);
  scene.add(tillCamera);
  const inks={200:'#844780',100:'#316d9e',50:'#b85e26',20:'#287254',10:'#b63a50',5:'#775788',1:'#916820',Kart:'#163966'};
@@ -1631,6 +1633,14 @@ function makeRoom(host){
   for(const z of [-.161,.15,.46])box(counter,-.36,.07,z,1.11,.05,.013,metal,false);
   updatePayment(drawerStock(save.coins),[]);
  }
+ function updatePosDisplay(text,bg='#106554'){
+  if(transaction){transaction.posDisplay=text;transaction.posBg=bg}
+  if(!posScreen||!terminal)return;
+  dispose(posScreen);
+  posScreen=group(terminal);
+  flatLabel(posScreen,text,0,.138,-.117,.27,.144,bg);
+  draw();
+ }
  function updatePayment(stock,tray){
   dispose(contents);contents=group(counter);
   cashValues.forEach((d,i)=>{
@@ -1641,11 +1651,25 @@ function makeRoom(host){
    if(stock[d])currency(cell,d,0,.006,-.043,stock[d]);
    flatLabel(cell,d+' ₺ ×'+stock[d],0,.014,.087,.224,.073,stock[d]?inks[d]:'#403c42');
   });
-  terminal=group(contents,.423,0,.208);
+  terminal=group(contents,.44,0,.16);
+  terminal.scale.set(.74,.72,.74);
   terminal.userData.cash='pos';
   box(terminal,0,.066,0,.313,.13,.48,0x252333,false);
-  flatLabel(terminal,transaction?transaction.money+' ₺':'POS',0,.134,-.117,.27,.144,'#106554');
-  for(let i=0;i<12;i++)box(terminal,(i%3-1)*.082,.138,.004+Math.floor(i/3)*.061,.067,.018,.049,i===11?0x41ba7d:i===9?0xd1434e:white,false);
+  box(terminal,0,.132,-.117,.288,.008,.16,0x141722,false);
+  posScreen=group(terminal);
+  const screenText=transaction?(transaction.isCard?(transaction.posDisplay||'0 ₺'):transaction.money+' ₺'):'POS';
+  flatLabel(posScreen,screenText,0,.138,-.117,.27,.144,transaction?.posBg||'#106554');
+  for(let i=0;i<12;i++){
+   const kx=(i%3-1)*.082,kz=.004+Math.floor(i/3)*.061;
+   const keyColor=i===11?0x2f9e66:i===9?0xc93b47:0xf4eee6;
+   const keyBg=i===11?'#2f9e66':i===9?'#c93b47':'#f4eee6';
+   const keyInk=i===11||i===9?'#fff8e8':'#2c1d25';
+   const keyNode=group(terminal,kx,.138,kz);
+   keyNode.userData.cash='pos:'+POS_KEYS[i];
+   box(keyNode,0,0,0,.067,.018,.049,keyColor,false);
+   const cap=label(keyNode,POS_LABELS[i],0,.0105,0,.062,.044,keyBg,keyInk,'Arial',128);
+   cap.rotation.x=-Math.PI/2;
+  }
   buildHeldCash(tray);
   if(tillHand){
    tillHand.userData.count=tray.length;
@@ -1702,6 +1726,7 @@ function makeRoom(host){
    arm.rotation.set(-1.43,0,0);elbow.rotation.set(-.82,0,0);
    hand.rotation.set(2.25,0,0);
    const offer=transaction.offer=group(hand,0,-.025,.073);
+   offer.scale.setScalar(.56);
    bills.forEach((d,i)=>currency(offer,d,(i-(bills.length-1)/2)*.186,i*.009,i*.018));
    animating=false;markShadows();draw();arrived();
   }
@@ -2163,9 +2188,16 @@ function makeRoom(host){
   if(transaction?.focused){
    updateOcclusion('till',tillCamera);
    tillCamera.aspect=host.clientWidth/host.clientHeight;
-   const r=Math.max(1.88,3.4/tillCamera.aspect);
-   tillCamera.position.set(3.05,1.22+r*.88,1.82+r*.475);
-   tillCamera.lookAt(3.05,1.22,1.82);tillCamera.updateProjectionMatrix();
+   if(transaction.isCard){
+    const r=Math.max(.56,.96/tillCamera.aspect);
+    tillCamera.position.set(3.12,1.19+r*.86,1.87+r*.51);
+    tillCamera.lookAt(3.12,1.19,1.87);
+   }else{
+    const r=Math.max(.98,1.76/tillCamera.aspect);
+    tillCamera.position.set(2.76,1.18+r*.88,1.86+r*.475);
+    tillCamera.lookAt(2.76,1.18,1.86);
+   }
+   tillCamera.updateProjectionMatrix();
    tillCamera.updateMatrixWorld();
    positionTillHand();
    renderer.render(scene,tillCamera);return;
@@ -3210,7 +3242,8 @@ function makeRoom(host){
   box(desk,0,.53,0,2.13,1.06,.89,refit?0xa45b57:0x77503c);
   box(desk,0,1.09,0,2.22,.11,.99,refit?white:dark);
   label(desk,save.sign||'BELLA',0,.63,.455,1.5,.4,'#513236','#ffe4be');
-  counter=group(desk,0,1.145,0);
+  counter=group(desk,-.10,1.145,.04);
+  counter.scale.setScalar(.50);
   buildCounter();
   // Clickable 3D retro radio on the reception counter.
   const radio=group(desk,.83,1.145,-.26);radio.rotation.y=-.24;radio.userData.use='radio';
@@ -3397,7 +3430,7 @@ function makeRoom(host){
    const framing=clamp((host.clientWidth/host.clientHeight)/.85,.78,1);
    camera.zoom=1+(1.65*follow+5.6*close)*framing;camera.updateProjectionMatrix();
    // Match the walk-in framing with a dolly into the live working camera.
-   closingIn=t>.61&&!!station;
+   closingIn=entering&&t>.61&&!!station;
    if(closingIn){
     const w=host.clientWidth,h=host.clientHeight,p=ease(clamp((t-.61)/.39));
     const end=station.frame(w/h);
@@ -3415,17 +3448,17 @@ function makeRoom(host){
   }
   draw()
  }
- function walk(index,incoming,done){
+ function walk(index,incoming,done,rejected=false){
   const departing=fromDesk&&!incoming;fromDesk=false;
   const seq=++token;if(index!==guest)createGuest(index);
   if(incoming)actor.hairstyle(visitor().features.hair||0);
-  const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?300:5590;
+  const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?300:rejected?3400:5590;
   animating=true;closingIn=false;
   let step=-1,rang=false;
   const frame=now=>{
    if(token!==seq)return;
    const f=clamp((now-start)/duration);
-   const t=incoming?f:departing?.68*(1-f):1-f;
+   const t=incoming?f:(departing||rejected)?.68*(1-f):1-f;
    if(duration>500){
     if(!rang&&(incoming?t>.04:t<.22)){rang=true;doorChime()}
     if(t>.09&&t<.68){
@@ -3502,7 +3535,13 @@ function makeRoom(host){
    if(!r)return '';
    return r.name+' · '+r.cost+' ₺ '+(save.coins>=r.cost?'(Satın al ve aç)':'(Bakiye yetersiz)');
   }
-  if(transaction)return key==='pos'?'POS':typeof key==='number'?key+' ₺':'Kasaya yaklaş';
+  if(transaction){
+   if(typeof key==='string'&&key.startsWith('pos:')){
+    const k=key.slice(4);
+    return k==='clear'?'POS · Temizle':k==='ok'?'POS · Onayla':'POS · '+k;
+   }
+   return key==='pos'?'POS cihazı':typeof key==='number'?key+' ₺':'Kasaya yaklaş';
+  }
   return ({wash:'Kuaför istasyonu',nails:'Manikür masası',work:$('#work').textContent,till:'Kasa defteri',radio:'Dükkan radyosu',plan:'Ajanda',sign:'Tabelayı değiştir',avatar:'Aynaya Bak / Görünümü Düzenle',rooms:'Dükkan Büyütme / Odalar',room:'Tadilat',decor:'Dekorasyon',station:'Makyaj sehpası',advanced:'Prestij',tools:'Ekipman'})[key]
  }
  function hover(e){
@@ -3607,7 +3646,7 @@ function makeRoom(host){
   }
  });
  build();
- return {scene,renderer,serviceSeat,previewAvatar,refreshAvatar,openMirrorMode,closeMirrorMode,openWindowView,closeWindowView,isWindowView:()=>!!windowView,deliverPayment,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){if(room?.userData.wing)room.userData.wing.visible=true;updatePayment(drawerStock(save.coins),[]);refreshLockBadges();lightHour();if(index!==guest||actorSeed!==visitor().seed){createGuest(index);sculpture?.upgradeHead()}if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){windowView=null;tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
+ return {scene,renderer,serviceSeat,previewAvatar,refreshAvatar,openMirrorMode,closeMirrorMode,openWindowView,closeWindowView,isWindowView:()=>!!windowView,deliverPayment,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,updatePosDisplay,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){if(room?.userData.wing)room.userData.wing.visible=true;updatePayment(drawerStock(save.coins),[]);refreshLockBadges();lightHour();if(index!==guest||actorSeed!==visitor().seed){createGuest(index);sculpture?.upgradeHead()}if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){windowView=null;tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
 }
 
 

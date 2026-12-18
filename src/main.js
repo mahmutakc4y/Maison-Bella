@@ -20,7 +20,7 @@ import {
 import {
  toast, modal, active, confirmChange, showTray, productList,
  hideGuide, showGuide, options, sliders, toolsUI, progress, wallet, clientUI,
- bookEntry, slot, jobNumber, payout, prestigeIncome, settle, updateClock, evening,
+ bookEntry, slot, jobNumber, baseServicePrice, payout, calculateFinalBill, prestigeIncome, settle, rejectAppointment, priceOfferPanel, updateClock, evening,
  practicePanel, visitor, serviceFor, maxPrice, pastGuest, showroom, idealPhoto, initUIControls, reactClientThought, checkoutPanel
 } from './ui.js';
 
@@ -210,16 +210,16 @@ function enterRoom(){
  shopRoom?.show(job()[0],save.inChair&&!save.service);
  if(save.closing)evening()
 }
-function runWalk(enter,index,cash,name=visitor().name){
- station?.leave();$('#overObject').hidden=true;walking=true;$('#shop').hidden=false;$('#shop').classList.add('moving');$('#walkText').textContent=name+(enter?' içeri giriyor…':' ayrılıyor  ·  +'+cash+' ₺');
+function runWalk(enter,index,cash,name=visitor().name,rejected=false){
+ station?.leave();$('#overObject').hidden=true;walking=true;$('#shop').hidden=false;$('#shop').classList.add('moving');$('#walkText').textContent=name+(enter?' içeri giriyor…':rejected?' teklifi reddetti ve ayrılıyor…':' ayrılıyor  ·  +'+cash+' ₺');
  shopRoom?.resize();
  const finish=()=>{
   if(!walking)return;walking=false;$('#shop').classList.remove('moving');
   if(enter){save.mode=0;save.inChair=true;$('#shop').hidden=true;start();station?.open(true)}
-  else{start();enterRoom();if(!save.closing)$('#gear').textContent='+'+cash+' ₺  ·  Sırada'}
+  else{start();enterRoom();if(!save.closing)$('#gear').textContent=rejected?'Teklif reddedildi · Sırada':'+'+cash+' ₺  ·  Sırada'}
  };
  skipWalk=()=>{shopRoom?.skip();finish()};
- if(shopRoom)shopRoom.walk(index,enter,finish);else finish()
+ if(shopRoom)shopRoom.walk(index,enter,finish,rejected);else finish()
 }
 
 
@@ -252,21 +252,30 @@ $('#blend').onclick=()=>{
 $('#pan').onclick=()=>{setOrbitMode(false);setPan(!pan);toolsUI()};
 
 $('#career').onclick=()=>{if(save.mode){enterRoom()}else brief.classList.toggle('open')};
+function launchFreeMode(kind,index=save.model){
+ if($('#shop').classList.contains('inside'))$('#tour').click();
+ const targetIndex=((index%faces.length)+faces.length)%faces.length;
+ if(kind==='makeup'){
+  if(targetIndex!==save.model){save.studio=[];save.studioPerson=null}
+  save.model=targetIndex;save.mode=1;$('#shop').hidden=true;start();return;
+ }
+ // Borrow the portrait renderer, keeping both the makeup draft and career booking intact.
+ const draft={mode:save.mode,studio:save.studio,studioPerson:save.studioPerson};
+ save.model=targetIndex;
+ Object.assign(save,{mode:1,studio:[],studioPerson:null});
+ $('#shop').hidden=false;
+ try{start(true)}finally{Object.assign(save,draft)}
+ const name=kind==='hair'?'Saç / Kuaför':'Tırnak / Manikür';
+ openService(
+  {kind,name,practice:true,guestIndex:targetIndex,detail:'Serbest çalışma · Model '+(targetIndex+1)+' / '+faces.length},
+  faces[targetIndex].name,
+  enterRoom,
+  null,
+  nextIndex=>launchFreeMode(kind,nextIndex)
+ );
+}
 function practice(){
- practicePanel((kind,index)=>{
-  if($('#shop').classList.contains('inside'))$('#tour').click();
-  if(kind==='makeup'){
-   if(index!==save.model){save.studio=[];save.studioPerson=null}
-   save.model=index;save.mode=1;$('#shop').hidden=true;start();return
-  }
-  // Borrow the portrait renderer, keeping both the makeup draft and booking intact.
-  const draft={model:save.model,studio:save.studio,studioPerson:save.studioPerson};
-  Object.assign(save,{mode:1,model:index,studio:[],studioPerson:null});
-  $('#shop').hidden=false;
-  try{start(true)}finally{Object.assign(save,draft)}
-  const name=kind==='hair'?'Kuaför':'Manikür';
-  openService({kind,name,practice:true,detail:'Serbest çalışma'},faces[index].name,enterRoom)
- })
+ practicePanel((kind,index)=>launchFreeMode(kind,index))
 }
 $('#free').onclick=practice;
 
@@ -296,19 +305,18 @@ function serve(order,makeup){
  openService(order,guest.name,enterRoom,(quality,depart)=>{
   const combo=save.service.makeup;
   const rating=combo?Math.round((combo.rating+quality)/2):quality;
-  const bonus=rating>=93?(combo?40:25):rating>=72?(combo?24:12):0;
   const extra=combo?.bonus||0;
-  const money=payout(jobNumber(),rating)+bonus+extra;
+  const {fee,tip,prestige,money}=calculateFinalBill(rating,{kind:order.kind,combo:!!combo,extra});
   const stars=rating>=93?3:rating>=72?2:rating>=45?1:0;
   modal('<h2>'+order.name+' · %'+rating+'</h2><p>'+guest.name+' · '+order.detail+'</p>'+
    (combo?'<p>Makyaj %'+combo.rating+' · Saç %'+quality+'</p>':'')+
-   '<p>Bahşiş '+bonus+' ₺'+(extra?' · Ek istek '+extra+' ₺':'')+'</p><h3>Toplam '+money+' ₺</h3><button class="primary" id="servicePay">Ödemeye geç</button>');
+   '<p>Hizmet '+fee+' ₺'+(tip?' · Bahşiş '+tip+' ₺':'')+(prestige?' · Prestij '+prestige+' ₺':'')+(extra?' · Ek istek '+extra+' ₺':'')+'</p><h3>Toplam '+money+' ₺</h3><button class="primary" id="servicePay">Ödemeye geç</button>');
   let paying=false;
   $('#servicePay').onclick=()=>{
    if(paying||ticket!==save.round)return;
    paying=true;dialog.close();depart();
    takePayment(money,rating,ticket,(method,received)=>{
-    if(!settle(received,rating,extra,stars,method,bonus))return;
+    if(!settle(received,rating,extra,stars,method,tip))return;
     runWalk(false,guest.request[0],received,guest.name)
    })
   }
@@ -323,11 +331,12 @@ $('#finish').onclick=()=>{
  const stars=rating>=93?3:rating>=72?2:rating>=45?1:0;
  const bonus=earned()&&rating>=72?25:0;
  const combo=!save.mode&&shopRoom&&serviceFor()?.kind==='combo';
- const money=bonus+payout(jobNumber(),rating,true),ticket=save.round,prestige=prestigeIncome(jobNumber(),rating);
+ const bill=save.mode?{money:0,tip:0,prestige:0,fee:0}:calculateFinalBill(rating,{kind:'makeup',combo:false,extra:bonus});
+ const {money,tip,prestige}=bill,ticket=save.round;
  const copy=save.mode?'Serbest stil':stars===3?'“Tam hayal ettiğim gibi oldu!”':stars===2?'“Çok güzel, birkaç küçük dokunuş daha olabilir.”':'“İsteklerime bir kez daha bakabilir miyiz?”';
  modal('<h2>'+actorName()+' <i>• '+(save.mode?'Serbest':job()[1])+'</i></h2><img class="result" src="'+photo(630)+'" alt="Son görünüm">'+
  (save.mode?'':'<div class="row"><h2 class="gold" style="margin:12px 0 0">'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'</h2><b>%'+rating+' memnuniyet</b><b>+'+money+' ₺</b></div>')+
- '<p>'+copy+(!save.mode&&prestige?' <b>Prestij geliri olarak '+prestige+' ₺ dahil.</b>':'')+(bonus?' <b>Ek istek için 25 ₺ dahil.</b>':'')+'</p>'+report(scores)+'<button id="sheet" class="secondary">'+icon('compare')+' Önce / Sonra fotoğrafını indir</button><div class="actions"><button id="back" class="secondary">Düzenle</button><button id="export" class="secondary">'+icon('download')+' PNG indir</button><button class="primary" id="next">'+(save.mode?'Portfolyoya ekle':combo?'Kuaföre geç':'Ödemeye geç')+'</button></div>');
+ '<p>'+copy+(!save.mode&&tip?' <b>Yüksek kalite bahşişi olarak '+tip+' ₺ dahil.</b>':'')+(!save.mode&&prestige?' <b>Prestij geliri olarak '+prestige+' ₺ dahil.</b>':'')+(bonus?' <b>Ek istek için 25 ₺ dahil.</b>':'')+'</p>'+report(scores)+'<button id="sheet" class="secondary">'+icon('compare')+' Önce / Sonra fotoğrafını indir</button><div class="actions"><button id="back" class="secondary">Düzenle</button><button id="export" class="secondary">'+icon('download')+' PNG indir</button><button class="primary" id="next">'+(save.mode?'Portfolyoya ekle':combo?'Kuaföre geç':'Ödemeye geç')+'</button></div>');
  wireReport();$('#export').onclick=download;$('#back').onclick=()=>dialog.close();
  $('#next').onclick=()=>{
   if(ticket!==save.round||!dialog.open)return;
@@ -346,7 +355,7 @@ $('#finish').onclick=()=>{
   const finalize=(payment,received=money)=>{
    archive(rating,result);tone(523);tone(659,.12);tone(784,.25);
    if(eyesClosed)setEyes(false);
-   if(!settle(received,rating,bonus,stars,payment))return;
+   if(!settle(received,rating,bonus,stars,payment,tip))return;
    shopRoom?.makeover();runWalk(false,departing,received,departName);
   };
   if(money<=0){dialog.close();finalize('');return}
@@ -379,7 +388,7 @@ $('#help').onclick=()=>modal('<h2>Stüdyo rehberi</h2><p><b>1. Müşteriyi dinle
 $('.marque').prepend($('header .brand svg').cloneNode(true));
 $('#wishPeek').onclick=()=>{
  const f=visitor(),order=serviceFor();
- modal('<h2>'+f.name+' <i>· '+(order?order.name+' · '+order.detail:f.request[1])+'</i></h2><img class="result referenceFull" alt="Referans fotoğrafı" src="'+idealPhoto+'"><div class="row"><b>'+hours[slot()]+'</b><b>En fazla '+maxPrice(jobNumber())+' ₺</b></div><button id="acceptGuest" class="primary">'+$('#work').textContent+'</button>');
+ modal('<h2>'+f.name+' <i>· '+(order?order.name+' · '+order.detail:f.request[1])+'</i></h2><img class="result referenceFull" alt="Referans fotoğrafı" src="'+idealPhoto+'"><div class="row"><b>'+hours[slot()]+'</b><b>Tarife ~'+baseServicePrice(jobNumber())+' ₺</b></div><button id="acceptGuest" class="primary">'+$('#work').textContent+'</button>');
  $('#acceptGuest').onclick=()=>{dialog.close();$('#work').click()}
 };
 
@@ -387,9 +396,22 @@ $('#skip').onclick=()=>skipWalk?.();
 $('#work').onclick=()=>{
  if(save.closing||walking||$('#service'))return;
  const order=serviceFor();
- if(shopRoom&&order&&(order.kind!=='combo'||save.service))return serve(order);
- if(save.inChair){$('#shop').hidden=true;save.mode=0;start();station?.open(true)}
- else runWalk(true,job()[0])
+ if(save.inChair||save.service){
+  if(shopRoom&&order&&(order.kind!=='combo'||save.service))return serve(order);
+  $('#shop').hidden=true;save.mode=0;start();station?.open(true);return;
+ }
+ priceOfferPanel(
+  offered=>{
+   save.agreedPrice=offered;persist();
+   if(shopRoom&&order&&order.kind!=='combo')return serve(order);
+   runWalk(true,job()[0]);
+  },
+  offered=>{
+   const departing=job()[0],departName=visitor().name;
+   rejectAppointment(offered);
+   runWalk(false,departing,0,departName,true);
+  }
+ );
 };
 $('#store').onclick=()=>storePanel();
 $('#home').onclick=()=>{if(preview)toggleCompare();enterRoom()};

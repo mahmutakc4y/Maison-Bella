@@ -139,10 +139,13 @@ export function hairService({state:s,order,view:v,say,choices,button,stage,refre
    const b=button(done?'✓':String(i+1),()=>apply(i),done);
    b.disabled=done;b.setAttribute('aria-label','Saç bölgesi '+(i+1))
   }
+  if(order.practice&&k<5){
+   button('Adımı geç →',()=>{s.step++;s.zones=[];tone(620);refresh()});
+  }
  }
  return {render,begin(){
   v.zoom(()=>v.cameraAt([center.x,center.y+.24,center.z+.75],[center.x,center.y-.02,center.z+.06],42));
-  say('Saçımı beş tutama ayıralım.')
+  say(order.practice?'Saçımı dilediğin gibi şekillendir, oklarla müşteri değiştirebilirsin.':'Saçımı beş tutama ayıralım.')
  },stroke(x,y){
   const p=new T.Vector3(x,y,.5).unproject(camera).sub(camera.position);
   p.multiplyScalar((center.z+.12-camera.position.z)/p.z).add(camera.position).sub(center);

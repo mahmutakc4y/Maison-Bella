@@ -22,7 +22,7 @@ export function nailService({state:s,order,view:v,say,choices,button,stage,refre
  const {T,effects,group,oval,rod,mesh,box,camera,actor}=v;
  const hands=group(effects,2.93,.856,7.1),tips=[];
  hands.rotation.y=Math.PI/2;
- const skin=actor.limbs[0].hand.children[0].material.color;
+ const skin=actor.limbs?.[0]?.hand?.children?.[0]?.material?.color??0xd89870;
  const lamp=new T.PointLight(0x833cff,0,.44);effects.add(lamp);lamp.position.set(3.135,.94,7.1);
  const file=box(effects,0,0,0,.028,.009,.14,0xba8b95),brush=group(effects);
  rod(brush,0,.024,0,.004,.048,0x38232e);
@@ -172,7 +172,7 @@ export function nailService({state:s,order,view:v,say,choices,button,stage,refre
    if(s.step===2)v.cameraAt([3.6,.978,7.1],[3.15,.889,7.1],54);
    else v.cameraAt([3.06,1.29,7.1],[2.924,.87,7.1],48)
   });
-  say(order.practice?'Şekli, rengi ve bitişi sen seç.':'Tırnak uçlarımı '+shapes[order.shape].toLocaleLowerCase('tr')+' törpüler misin?')
+  say(order.practice?'Şekli, rengi ve bitişi sen seç; oklarla müşteri değiştirebilirsin.':'Tırnak uçlarımı '+shapes[order.shape].toLocaleLowerCase('tr')+' törpüler misin?')
  },stop(){cancelAnimationFrame(frame);plates.forEach(g=>g.dispose())},
  score:()=>s.tips.reduce((sum,t)=>sum+2+2*(t.shape===order.shape)+3*(t.color===order.color)+2*(t.finish===order.finish)+(t.spill==null?1:-1),0)}
 }

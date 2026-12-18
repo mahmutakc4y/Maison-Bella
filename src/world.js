@@ -2531,7 +2531,7 @@ function makeRoom(host){
    gait=petGait(T,asset,band,color);
   },refresh);
   if(cat&&parent.parent===room){
-   rest=modelSlot(body,{...item,key:'cat_01',path:'assets/models/pets/cat_01.glb',height:height*.91},()=>{},model=>{
+   rest=modelSlot(body,{...item,key:'cat_01',path:'./assets/models/pets/cat_01.glb',height:height*.91},()=>{},model=>{
     model.rotation.y=-Math.PI/2;
     if(key==='blue')model.traverse(o=>{
      if(!o.isMesh)return;
@@ -3301,7 +3301,7 @@ function makeRoom(host){
    const props=zones.roomProps[key]=group(shell);
    if(key!=='lounge')major.userData.use=tallMajor.userData.use=props.userData.use=key;
    const chair=(u,z,yaw,model='chairCushion',seatTag='')=>{
-    const seat=decorModel(major,{key:model,path:'assets/models/furniture/'+model+'.glb',height:.91});
+    const seat=decorModel(major,{key:model,path:'./assets/models/furniture/'+model+'.glb',height:.91});
     seat.position.set(u,0,z);seat.rotation.y=yaw;
     if(seatTag)seat.userData.seat=seatTag;
    };

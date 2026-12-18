@@ -6,18 +6,18 @@ import { save, persist } from './main.js';
 // `preferExternal: true` (veya parça bazında `external: true`) yapıldığında
 // gerçek ses dosyaları çalınır; dosya yoksa Web Audio sentez döngüsüne düşer.
 export const RADIO_CONFIG = {
- basePath: 'assets/music/',
+ basePath: './assets/music/',
  preferExternal: false
 };
 
 export const RADIO_TRACKS = [
- { id: 'lofi-morning', title: 'Sabah Kahvesi', genre: 'Lo-fi', bpm: 76, src: 'assets/music/sabah-kahvesi.mp3', external: false, synth: 'lofi' },
- { id: 'velvet-jazz', title: 'Kadife Gece', genre: 'Jazz', bpm: 92, src: 'assets/music/kadife-gece.mp3', external: false, synth: 'jazz' },
- { id: 'pink-clouds', title: 'Pembe Bulutlar', genre: 'Pop', bpm: 108, src: 'assets/music/pembe-bulutlar.mp3', external: false, synth: 'pop' },
- { id: 'moonlight-chill', title: 'Ay Işığı', genre: 'Chill', bpm: 70, src: 'assets/music/ay-isigi.mp3', external: false, synth: 'chill' },
- { id: 'paris-bossa', title: 'Paris Sokağı', genre: 'Bossa Nova', bpm: 96, src: 'assets/music/paris-sokagi.mp3', external: false, synth: 'bossa' },
- { id: 'rose-garden', title: 'Gül Bahçesi', genre: 'Akustik', bpm: 84, src: 'assets/music/gul-bahcesi.mp3', external: false, synth: 'acoustic' },
- { id: 'midnight-soul', title: 'Gece Yarısı', genre: 'Neo-Soul', bpm: 80, src: 'assets/music/gece-yarisi.mp3', external: false, synth: 'neosoul' }
+ { id: 'lofi-morning', title: 'Sabah Kahvesi', genre: 'Lo-fi', bpm: 76, src: './assets/music/sabah-kahvesi.mp3', external: false, synth: 'lofi' },
+ { id: 'velvet-jazz', title: 'Kadife Gece', genre: 'Jazz', bpm: 92, src: './assets/music/kadife-gece.mp3', external: false, synth: 'jazz' },
+ { id: 'pink-clouds', title: 'Pembe Bulutlar', genre: 'Pop', bpm: 108, src: './assets/music/pembe-bulutlar.mp3', external: false, synth: 'pop' },
+ { id: 'moonlight-chill', title: 'Ay Işığı', genre: 'Chill', bpm: 70, src: './assets/music/ay-isigi.mp3', external: false, synth: 'chill' },
+ { id: 'paris-bossa', title: 'Paris Sokağı', genre: 'Bossa Nova', bpm: 96, src: './assets/music/paris-sokagi.mp3', external: false, synth: 'bossa' },
+ { id: 'rose-garden', title: 'Gül Bahçesi', genre: 'Akustik', bpm: 84, src: './assets/music/gul-bahcesi.mp3', external: false, synth: 'acoustic' },
+ { id: 'midnight-soul', title: 'Gece Yarısı', genre: 'Neo-Soul', bpm: 80, src: './assets/music/gece-yarisi.mp3', external: false, synth: 'neosoul' }
 ];
 
 let audio, master, musicGain, sfxGain;

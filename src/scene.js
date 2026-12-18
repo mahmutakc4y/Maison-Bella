@@ -154,7 +154,7 @@ function loadHeads(T){
  if(!T.GLTFLoader)return;
  const loader=new T.GLTFLoader();
  for(const gender of ['female','male']){
-  loader.loadAsync('assets/models/heads/head_'+gender+'.glb').then(({scene})=>{
+  loader.loadAsync('./assets/models/heads/head_'+gender+'.glb').then(({scene})=>{
    let source;
    scene.traverse(o=>{
     if(o.isMesh&&o.geometry.index&&o.geometry.attributes.uv&&!source)source=o;

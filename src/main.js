@@ -1,5 +1,5 @@
 import {
- $, $$, S, clamp, assets, faces, products, commissions, baseIndex, loadCast,
+ $, $$, S, clamp, assets, faces, products, commissions, baseIndex, loadCast, loadImageResilient, createFallbackPicture,
  key, defaults, petFullness, serviceNames, avatarFields, lightFilters, themes, costs, upgrades, rooms, furniture, hours, art, pictures, dialog, brief, ring, icon, viewAngles
 } from './data.js';
 import { tone, initAudioControls } from './audio.js';
@@ -421,7 +421,7 @@ $('#speed').oninput=e=>{save.speed=+e.target.value;sliders();persist()};
 $('#speed').value=save.speed||85;
 
 async function boot(){
- let loaded=0;
+ const statusEl=$('#status'),progressEl=$('progress');
  // Convert any remaining embedded data URLs to short in-memory URLs; external paths are used directly.
  for(const [name,src] of Object.entries(assets)){
   if(!src.startsWith('data:'))continue;
@@ -429,13 +429,63 @@ async function boot(){
   for(let k=0;k<raw.length;k++)bytes[k]=raw.charCodeAt(k);
   assets[name]=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
  }
- document.documentElement.style.setProperty('--kit','url('+assets.kit+')');
- document.documentElement.style.setProperty('--details','url('+assets.details+')');
+ const resolveAsset=p=>{try{return new URL(p,document.baseURI).href}catch{return p}};
+ document.documentElement.style.setProperty('--kit','url("'+resolveAsset(assets.kit)+'")');
+ document.documentElement.style.setProperty('--details','url("'+resolveAsset(assets.details)+'")');
  productList();
- await Promise.all(['salon','details','wands',...faces.slice(0,6).flatMap(f=>[f.key,f.key+'2',f.key+'Lid',f.key+'Mask',f.key+'2Mask'])].map(async n=>{
-  const image=new Image();image.src=assets[n];await image.decode();pictures[n]=image;
-  $('progress').value=++loaded/(faces.length*5+3);
- }));
- if(typeof loadCast==="function")await loadCast();initSculpture();start();enterRoom();document.body.dataset.ready='true';
+ const baseFaces=faces.slice(0,6);
+ const queue=['salon','details','wands',...baseFaces.flatMap(f=>[f.key,f.key+'2',f.key+'Lid',f.key+'Mask',f.key+'2Mask'])];
+ const totalSteps=queue.length+16;
+ let loaded=0,fallbackCount=0;
+ const bumpProgress=()=>{if(progressEl)progressEl.value=clamp(++loaded/totalSteps)};
+ // Limit concurrent image requests to avoid CDN/GitHub Pages throttling on slow connections.
+ const CONCURRENCY=6;
+ let cursor=0;
+ async function worker(){
+  while(cursor<queue.length){
+   const n=queue[cursor++];
+   const img=await loadImageResilient(assets[n],{timeoutMs:25000,retries:2});
+   if(img){
+    pictures[n]=img;
+   }else{
+    fallbackCount++;
+    console.warn('Görsel yüklenemedi, yedek kullanılıyor:',n,assets[n]);
+    const faceMeta=baseFaces.find(f=>n===f.key||n===f.key+'2'||n===f.key+'Lid');
+    const fb=createFallbackPicture(n,faceMeta?.name||'');
+    pictures[n]=fb;
+    if(!n.endsWith('Mask')&&!n.endsWith('Lid')){
+     try{assets[n]=fb.toDataURL('image/jpeg',.85)}catch{}
+    }
+   }
+   bumpProgress();
+  }
+ }
+ if(statusEl)statusEl.textContent='Portreler ve stüdyo yükleniyor…';
+ await Promise.all(Array.from({length:Math.min(CONCURRENCY,queue.length)},worker));
+ // If a secondary variant (hair2 or closed lids) fell back while the base portrait succeeded, borrow the base portrait.
+ for(const f of baseFaces){
+  if(pictures[f.key] instanceof HTMLImageElement){
+   if(!(pictures[f.key+'2'] instanceof HTMLImageElement)){pictures[f.key+'2']=pictures[f.key];assets[f.key+'2']=assets[f.key]}
+   if(!(pictures[f.key+'Lid'] instanceof HTMLImageElement)){pictures[f.key+'Lid']=pictures[f.key]}
+  }
+ }
+ if(typeof loadCast==='function'){
+  if(statusEl)statusEl.textContent='Müşteri kataloğu hazırlanıyor…';
+  try{
+   await loadCast(()=>bumpProgress());
+  }catch(err){
+   console.warn('Müşteri kataloğu kısmen yedekle yüklendi:',err);
+  }
+ }
+ if(progressEl)progressEl.value=1;
+ try{initSculpture()}catch(err){console.warn('3B yüz başlatılamadı, 2B modda devam ediliyor:',err)}
+ start();
+ enterRoom();
+ document.body.dataset.ready='true';
+ if(fallbackCount>0)console.warn(fallbackCount+' görsel yedek (fallback) ile yüklendi.');
 }
-boot().catch(err=>{console.error(err);$('#status').textContent='Portreler açılamadı. Oyunu yeniden açmayı dene.'});
+boot().catch(err=>{
+ console.error('Başlatma sırasında kurtarılabilir hata:',err);
+ try{start();enterRoom()}catch(e){console.error(e)}
+ document.body.dataset.ready='true';
+});

@@ -1143,7 +1143,7 @@ export function avatarPanel(){
    return '<button data-field="'+key+'" value="'+value+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(value===save.avatar[key])+'"'+swatch+'>'+(swatch?'':name)+'</button>'
   }).join('')+'</fieldset>'
  ).join('');
- $('article').innerHTML='<section id="avatarEditor"><h2>Avatar Özelleştirme</h2><p class="avatarHint">Avatarın etrafında döndürmek için sürükle</p><section>'+fields+'</section><button class="primary" id="avatarDone">Salona dön</button></section>';
+ $('article').innerHTML='<section id="avatarEditor"><h2>Avatar Özelleştirme</h2><p class="avatarHint">Aynadaki açıyı hafifçe değiştirmek için sürükle</p><section>'+fields+'</section><button class="primary" id="avatarDone">Salona dön</button></section>';
  if(dialog.open)dialog.close();
  dialog.show();dialog.scrollTop=0;
  const paint=()=>shopRoom.refreshAvatar();
@@ -1240,9 +1240,12 @@ function showroom(tab='tools',detail='',notice=''){
  const money=n=>n.toLocaleString('tr-TR')+' ₺';
  const title=(key)=>showroomFacts[key][0];
  const photo=([key,name])=>'<img alt="'+name+'" draggable="false" src="'+showroomArt.thumb(key)+'">';
- const inventory=list.reduce((sum,[k])=>sum+(save.shop[k]?1:0),0);
+ const inventory=tab==='rooms'?rooms.filter(r=>save.rooms[r.key]).length:tab==='decor'?furniture.filter(f=>save.decor[f.key]).length:list.reduce((sum,[k])=>sum+(save.shop[k]?1:0),0);
+ const countTotal=tab==='rooms'?rooms.length:tab==='decor'?furniture.length:list.length;
+ const showCount=!rows||tab==='rooms'||tab==='decor';
+ const countLabel=tab==='rooms'?'açıldı':'alındı';
  const heading='<div class="sr-head"><h2>Salonu geliştir</h2><div class="sr-wallet">'+icon('coin')+'<span>Kasada <strong>'+money(save.coins)+'</strong></span></div></div>';
- const tabs='<div class="sr-controls"><div id="shopTabs" role="group" aria-label="Ürün türü"><button data-tab="tools">'+icon('brush')+'Ekipman</button><button data-tab="room">'+icon('spark')+'Tadilat</button><button data-tab="rooms">Dükkan Büyütme / Odalar</button><button data-tab="advanced">'+icon('coin')+'Prestij</button><button data-tab="decor">Dekorasyon</button><button data-tab="supplies">Sarf Malzeme &amp; Yenileme</button><button data-tab="pets">Evcil Hayvanlar</button></div><span class="sr-count" '+(rows?'hidden':'')+'>'+inventory+' / '+list.length+' alındı</span></div>';
+ const tabs='<div class="sr-controls"><div id="shopTabs" role="group" aria-label="Ürün türü"><button data-tab="tools">'+icon('brush')+'Ekipman</button><button data-tab="room">'+icon('spark')+'Tadilat</button><button data-tab="rooms">Dükkan Büyütme / Odalar</button><button data-tab="advanced">'+icon('coin')+'Prestij</button><button data-tab="decor">Dekorasyon</button><button data-tab="supplies">Sarf Malzeme &amp; Yenileme</button><button data-tab="pets">Evcil Hayvanlar</button></div><span class="sr-count" '+(showCount?'':'hidden')+'>'+inventory+' / '+countTotal+' '+countLabel+'</span></div>';
  function purchase([key,name,cost]){
   const owned=save.shop[key],missing=cost-save.coins;
   const label=owned?'Alındı':money(cost)+(missing>0?'':' · Satın al');

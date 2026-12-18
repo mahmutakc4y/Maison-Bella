@@ -1,6 +1,6 @@
 import {
  $, $$, S, clamp, assets, faces, products, commissions, baseIndex, loadCast,
- key, defaults, petFullness, serviceNames, avatarFields, lightFilters, themes, costs, upgrades, hours, art, pictures, dialog, brief, ring, icon, viewAngles
+ key, defaults, petFullness, serviceNames, avatarFields, lightFilters, themes, costs, upgrades, rooms, furniture, hours, art, pictures, dialog, brief, ring, icon, viewAngles
 } from './data.js';
 import { tone, initAudioControls } from './audio.js';
 import { openService } from './services.js';
@@ -188,8 +188,11 @@ function shopRefresh(){
  updateClock();
  $('#work').textContent=save.inChair?'Koltuğa dön':'Müşteriyi al';
  $('#gear').textContent=order?.detail||(save.shop.tools?'Profesyonel set':'Yıpranmış set');
- const improvements=Object.keys(save.shop).length;
- $('#condition').innerHTML='<b>'+improvements+' / '+upgrades.length+'</b> yenileme<span>'+upgrades.map((u,i)=>'<i class="'+(i<improvements?'full':'')+'"></i>').join('')+'</span>';
+ const improvements=upgrades.filter(([k])=>save.shop[k]).length
+  +furniture.filter(({key})=>save.decor[key]).length
+  +rooms.filter(({key})=>save.rooms[key]).length;
+ const totalImprovements=upgrades.length+furniture.length+rooms.length;
+ $('#condition').innerHTML='<b>'+improvements+' / '+totalImprovements+'</b> yenileme<span>'+Array.from({length:totalImprovements},(_,i)=>'<i class="'+(i<improvements?'full':'')+'"></i>').join('')+'</span>';
 }
 
 function storePanel(tab='tools'){return showroom(tab)}

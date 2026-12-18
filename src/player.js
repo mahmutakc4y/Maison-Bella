@@ -183,10 +183,6 @@ function createTour(T,host,redraw,hit,activate){
   if(movement.includes(e.code)){if(shopRoom?.isWindowView?.())return;e.preventDefault();down(e.code)}
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clear);
- for(const button of $$('#walkPad button')){
-  button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);down(button.dataset.move)};
-  button.onlostpointercapture=()=>keys.delete(button.dataset.move)
- }
  $('#tour').onclick=toggle;
  function placeAvatar(model){
   model.position.set(x,camera.position.y-1.59,z);

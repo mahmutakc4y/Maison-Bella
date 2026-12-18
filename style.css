@@ -387,23 +387,14 @@ body[data-ready] #loading{display:none}
 }
 
 
-#walkPad,#tourHelp,#cross{display:none}
+#tourHelp,#cross{display:none}
 #tour,#angle{color:var(--gold)}
 #tour{border:1px solid #dfa87948}
-.inside:not(.moving) #walkPad{position:absolute;display:grid;grid-template-columns:repeat(3,46px);gap:5px;bottom:calc(120px + 2vh);left:4vw;touch-action:none}
-#walkPad button{width:46px;height:46px;border-radius:16px;touch-action:none}
-#walkPad button:active{background:#ac7761}
-[data-move=KeyW]{grid-column:2}
-[data-move=KeyW] svg{transform:rotate(-90deg)}
-[data-move=KeyA]{grid-column:1}
-[data-move=KeyA] svg{transform:rotate(180deg)}
-[data-move=KeyS] svg{transform:rotate(90deg)}
-.inside:not(.moving) #tourHelp{display:block;position:absolute;bottom:calc(106px + 2vh);left:50%;transform:translateX(-50%);color:var(--gold);font-size:12px;padding:7px 14px;pointer-events:none}
-.inside:not(.moving) #cross{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:#fef5eeb5;box-shadow:0 0 4px #231418;pointer-events:none}
-@media(max-width:800px),(pointer:coarse){.inside:not(.moving) #tourHelp{display:none}.inside:not(.moving) #walkPad{bottom:calc(123px + 2vh)}}
+.inside:not(.moving):not(.mirroring) #tourHelp{display:block;position:absolute;bottom:calc(106px + 2vh);left:50%;transform:translateX(-50%);color:var(--gold);font-size:12px;padding:7px 14px;pointer-events:none}
+.inside:not(.moving):not(.mirroring) #cross{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:#fef5eeb5;box-shadow:0 0 4px #231418;pointer-events:none}
+@media(max-width:800px),(pointer:coarse){.inside:not(.moving) #tourHelp{display:none}}
 @media(max-width:440px){.storebottom button{font-size:11px;padding:9px 6px}}
 @media(max-width:360px){.storebottom button{font-size:10px;padding:9px 5px}}
-@media(max-height:520px){.inside:not(.moving) #walkPad{bottom:105px;grid-template-columns:repeat(3,36px)}#walkPad button{width:36px;height:36px}}
 
 
 #salonMusic{padding-inline:4px}
@@ -519,8 +510,8 @@ body[data-ready] #loading{display:none}
 .referenceFull{max-height:min(62dvh,520px);margin:12px auto;display:block}
 .marque{display:grid;grid-template-columns:auto 1fr;align-items:center}
 .marque>svg{grid-row:1/3;grid-column:1;width:39px;height:39px;color:var(--gold);margin-right:13px}
-#condition span{display:flex;gap:3px;margin-top:7px}
-#condition i{background:#f7ceae38;border-radius:5px;height:4px;flex:1}
+#condition span{display:flex;gap:2px;margin-top:7px}
+#condition i{background:#f7ceae38;border-radius:4px;height:4px;flex:1;min-width:2px}
 #condition i.full{background:var(--gold)}
 #shop .storetop,#shop .storebottom{border:1px solid #f6d4bf33;box-shadow:0 10px 32px #2506123b,inset 0 1px #ffead017;background:linear-gradient(145deg,#3b222af7,#211419f7);width:min(95vw,1000px)}
 #shop .storebottom{background:linear-gradient(120deg,#fff6ec,#f3e2d5);color:#3b2028;border-color:#fff9f0}
@@ -566,7 +557,7 @@ body[data-ready] #loading{display:none}
  #brief.open #photoWish{max-height:30dvh}
  #brief.open #photoWish img{height:30dvh}
 }
-#shop:has(#service) > :is(.storetop,.storebottom,#tourHelp,#walkPad,#cross,#overObject){display:none}
+#shop:has(#service) > :is(.storetop,.storebottom,#tourHelp,#cross,#overObject){display:none}
 dialog:has(#petCard){width:min(390px,94vw)}
 #petCard progress{width:100%;accent-color:#efb279;height:10px}
 #petCard .actions button{flex:1;padding:10px 6px}

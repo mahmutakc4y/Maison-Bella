@@ -121,8 +121,8 @@ function mixPanel(state){
 
 // The portrait, brush history and masks share a 1254 × 1254 coordinate plane.
 // Register the portrait canvas to eye, nose and mouth rows in head-local metres.
-export function makeupUV(x,y,male){
- const [left,right]=face.eye;
+export function makeupUV(x,y,male,f=face){
+ const [left,right]=f.eye;
  const eyeX=e=>(e[0]+e[6])*.5;
  const eyes=(eyeX(left)+eyeX(right))*.5;
  const eyeY=(left[1]+right[1]+left[7]+right[7])*.25-8;
@@ -131,16 +131,16 @@ export function makeupUV(x,y,male){
  const mix=(a,b,t)=>a+(b-a)*t;
  const scale=(eyeX(right)-eyeX(left))/(male?.066:.064);
  const v=vertical<0?eyeY+vertical*scale:
-  vertical<nose?mix(eyeY,face.nose[1],vertical/nose):
-  vertical<mouth?mix(face.nose[1],face.lip[1],(vertical-nose)/(mouth-nose)):
-  face.lip[1]+(vertical-mouth)*scale;
- const center=mix(eyes,face.lip[0],clamp(vertical/mouth));
+  vertical<nose?mix(eyeY,f.nose[1],vertical/nose):
+  vertical<mouth?mix(f.nose[1],f.lip[1],(vertical-nose)/(mouth-nose)):
+  f.lip[1]+(vertical-mouth)*scale;
+ const center=mix(eyes,f.lip[0],clamp(vertical/mouth));
  return [clamp((center+x*scale)/S),1-clamp(v/S)];
 }
 // Feather the portrait inside its silhouette before projecting it onto the head.
-export function portraitMask(){
+export function portraitMask(f=face){
  const matte=surface();
- path(matte,face.face,36);
+ path(matte,f.face,36);
  const pixels=matte.getImageData(0,0,S,S).data;
  matte.canvas.width=0;
  return (u,v)=>{
@@ -375,6 +375,9 @@ function groom(a,p,q){
  if(!a.erase&&mask(7,1)[Math.round(q[1])*S+Math.round(q[0])]>110)browWarning=painted=true;
  if(painted)dirty=[0,0,S,S];
 }
+// Realistic cosmetic blend helpers preserving skin pores, shadows and 3D lighting.
+function softLight(s,c){return (1-2*c)*s*s+2*c*s}
+function screenBlend(s,c){return 1-(1-s)*(1-c)}
 function render(x=0,y=0,w=S,h=S){
  const out=frame.data;
  for(let v=y;v<y+h;v++){
@@ -387,47 +390,76 @@ function render(x=0,y=0,w=S,h=S){
   for(let v=y;v<y+h;v++)for(let i=v*S+x,end=i+w;i<end;i++){
    const j=i*4;if(!ink[j+3])continue;
    const l=lights[i],mode=finish[i],a=strength*ink[j+3]/255;
-   const detail=l-(lights[i-2]+lights[i+2]+lights[i-S*2]+lights[i+S*2])*.25||0;
+   const d2=l-(lights[i-2]+lights[i+2]+lights[i-S*2]+lights[i+S*2])*.25||0;
+   const d1=l-(lights[i-1]+lights[i+1]+lights[i-S]+lights[i+S])*.25||0;
+   const detail=d2*.72+d1*.58;
    const glint=(Math.imul(i^(i>>>8),1597334677)>>>0)/4294967296;
-   let k=1,shine=0,blend=0,relief=detail;
+   const dust=(glint-.5);
+   let k=1,shine=0,blend=0,relief=detail,mulMix=0,softMix=0,screenMix=0,grainAmt=0;
    if(id===20){
-    const u=i%S,v=Math.floor(i/S),d=Math.hypot(u%17-8,(v+7*Math.floor(u/17))%17-8);
+    const u=i%S,row=Math.floor(i/S),d=Math.hypot(u%17-8,(row+7*Math.floor(u/17))%17-8);
     k=.85+.12*glint+(Math.abs(d-6)<1?.23:0);
    }
-   if(id===22){blend=.7;shine=26+Math.max(0,l-130)*.65}
-   if(id===12){relief*=.18;k=.95+(l-152)*.002;blend=mode?.03:.26}
-   if(id===13){k=.75+l*.0014;relief*=.4}
+   if(id===22){blend=.72;shine=24+Math.max(0,l-130)*.62;relief*=.85}
+   if(id===12){relief*=.62;k=.95+(l-152)*.0028;blend=mode?.12:.34;softMix=.34}
+   if(id===13){k=.78+l*.0015;relief*=.65;mulMix=.48;softMix=.24}
    if(id===14){if(l>154)continue;k=lens(i,l,mode);relief*=.66}
-   if(id===15){k=clamp(.96+(l-143)*.006,.25,1.2);relief*=.6}
-   if(id===16){k=.65+glint*.52;shine=glint>.78?95:0}
+   if(id===15){k=clamp(.95+(l-143)*.0065,.22,1.24);relief*=.85;mulMix=.32;softMix=.34}
+   if(id===16){k=.68+glint*.48;shine=glint>.78?92:0}
    if(id===18){const u=i%S,z=(i/S)|0;k=.62+glint*.44;shine=(Math.sin(u*.86+z*.31)>.48?85:0)+(glint>.9?100:0)}
-   if(id===17)relief*=.24;
-   if(id===0){k=.9+(l-152)*.0027;relief*=.27;shine=mode*clamp((l-159)*.16,0,14)}
-   if(id===1||id===4){blend=.26;k=.74+(l-120)*.004;shine=mode*(glint*11+Math.max(0,detail)*1.15)}
-   if(id===2){k=l/175;blend=.1}
-   if(id===3){blend=.28;shine=9+mode*glint*11+detail*2.1}
-   if(id===5||id===6)relief*=.15;
-   if(id===7){k=l/139;relief*=1.5}
+   if(id===17){relief*=.32;mulMix=.25}
+   if(id===0){k=.94+(l-152)*.0032;relief*=.68;softMix=.38;blend=.12;shine=mode*clamp((l-159)*.14,0,12);grainAmt=mode===0?2.6:1.2}
+   if(id===1){
+    blend=.18;k=.88+(l-140)*.0038;mulMix=.42;softMix=.38;relief*=.92;
+    grainAmt=mode===0?5.5:mode===1?2.8:3.6;
+    shine=mode*(glint*9+Math.max(0,detail)*1.1);
+   }
+   if(id===2){
+    k=clamp(l/168,.28,1.22);blend=.14;mulMix=.56;softMix=.30;relief*=.95;grainAmt=4.4;
+   }
+   if(id===3){
+    blend=.18;screenMix=.42;softMix=.44;relief*=.82;grainAmt=2.4;
+    shine=8+mode*(glint*10+Math.max(0,l-155)*.18)+Math.max(0,detail)*1.9;
+   }
+   if(id===4){
+    blend=.12;k=.86+(l-132)*.0044;mulMix=.34;softMix=.36;relief*=.88;
+    grainAmt=mode===0?5.2:mode===1?2.6:3.8;
+    shine=mode*(glint*11+Math.max(0,detail)*1.25);
+   }
+   if(id===5||id===6){relief*=.28;mulMix=.24}
+   if(id===7){k=clamp(l/144,.25,1.2);mulMix=.45;softMix=.25;relief*=1.35}
    if(id===8||id===9){
     const t=face.key==='maya'?109:146;
-    k=clamp(1+(l-t)*.007,.13,1.48);
-    relief*=mode===0&&id===8?.58:1.03;
-    const gloss=id===9?.88:mode*.32;
-    const highlight=Math.max(0,l-t-12+detail);
-    shine=gloss*(Math.min(128,highlight*highlight*.046)+9);
-    if(id===9){blend=.77;k*=.94}
+    k=clamp(1+(l-t)*.0072,.18,1.44);
+    const matteLip=mode===0&&id===8;
+    relief*=matteLip?1.08:.86;
+    mulMix=id===9?.16:.34;
+    softMix=id===9?.38:.34;
+    const gloss=id===9?.92:mode===2?.64:mode===1?.32:.06;
+    const ridge=Math.max(0,l-t-8+d2*.9+d1*.4);
+    const specCurve=Math.min(138,ridge*ridge*.048+ridge*.32);
+    shine=gloss*(specCurve+(id===9?11:mode===2?7:3));
+    if(id===9){blend=.62;k*=.94}
+    else if(matteLip){grainAmt=2.2}
    }
    if(mode===2&&[1,3,4,9].includes(id)&&glint>.93)shine+=(glint-.93)*1740;
    if(id===10){k=clamp(l/({lara:155,ada:110,maya:82,defne:91,selin:92,mina:80}[face.key]||98),.09,1.62);relief*=.52;blend=.16;shine=Math.max(0,l-142)*.45}
-   const gloss=id===22?.9:id===9?.86:id===8?mode*.34:id===3?.27+mode*.16:id===4||id===1?.18*mode:id===16||id===18?.62:id===0?.08*mode:0;
+   const gloss=id===22?.9:id===9?.9:id===8?(mode===2?.62:mode===1?.34:.07):id===3?.32+mode*.18:id===4||id===1?.18*mode:id===16||id===18?.62:id===0?.09*mode:0;
    const flakes=id===16||id===18?.94:mode===2&&[1,3,4,9].includes(id)?.75:0;
    if(a>.01){
     coatings[i*2]=coatings[i*2]*(1-a)+255*a*gloss;
     coatings[i*2+1]=coatings[i*2+1]*(1-a)+255*a*flakes
    }
+   const directMix=Math.max(0,1-mulMix-softMix-screenMix);
+   const dustOff=grainAmt?dust*grainAmt*(.45+.55*(1-a)):0;
    for(let b=0;b<3;b++){
-    const original=out[j+b];
-    let target=ink[j+b]*k*(1-blend)+original*blend+relief+shine;
+    const original=out[j+b],s=original/255,c=ink[j+b]/255;
+    let mixed=0;
+    if(mulMix)mixed+=mulMix*(s*c)*255;
+    if(softMix)mixed+=softMix*softLight(s,c)*255;
+    if(screenMix)mixed+=screenMix*screenBlend(s,c*.88)*255;
+    if(directMix)mixed+=directMix*ink[j+b]*k;
+    const target=mixed*(1-blend)+original*blend+relief+shine+dustOff;
     out[j+b]=original+a*(target-original);
    }
   }
@@ -473,21 +505,40 @@ function sprayDot(i,seed){
  v=Math.imul(v^(v>>>16),0x45d9f3b);
  return ((v^(v>>>16))>>>0)/4294967296
 }
+const POWDER_IDS=new Set([0,1,2,3,4,12]);
 function tipDensity(q,z,index){
- if(q.point!==2)return z*z*(3-2*z);
- const dust=q.dust*.01;
- return z*z*((1-dust)*.76+dust*(sprayDot(index,q.seed)>.61?1:.08))
+ if(q.point===2){
+  const dust=q.dust*.01;
+  return z*z*((1-dust)*.76+dust*(sprayDot(index,q.seed)>.61?1:.08))
+ }
+ const smooth=z*z*(3-2*z);
+ if(q.erase||q.blend)return smooth;
+ if(POWDER_IDS.has(q.id)){
+  // Soft feathered airbrush profile with subtle powdery micro-texture at edges.
+  const feather=Math.pow(smooth,q.id===1||q.id===2||q.id===3?1.52:1.34);
+  const edge=1-smooth;
+  const powder=.88+.22*sprayDot(index,(q.seed||313)^q.id*97);
+  return clamp(feather*(1-edge*.22+edge*.22*powder));
+ }
+ if(q.id===8||q.id===9||q.id===15){
+  // Smooth feathered lip edge that respects natural lip contour.
+  return Math.pow(smooth,1.16);
+ }
+ return smooth;
 }
 function line(a,x,y,u,v){
  const {id,r,flow,erase,mode}=a,{ink,finish}=layers[id],dx=u-x,dy=v-y,len=dx*dx+dy*dy;
  const left=Math.max(0,Math.floor(Math.min(x,u)-r)),right=Math.min(S,Math.ceil(Math.max(x,u)+r));
  const top=Math.max(0,Math.floor(Math.min(y,v)-r)),bottom=Math.min(S,Math.ceil(Math.max(y,v)+r));
  if(left>=right||top>=bottom)return;
- const hard=a.point===2?0:(a.hard??(erase||a.blend?.48:hardness[id]));
+ const baseHard=a.point===2?0:(a.hard??(erase||a.blend?.34:hardness[id]));
+ const hard=a.hard!==undefined?baseHard:POWDER_IDS.has(id)?Math.min(baseHard,[1,2,3].includes(id)?.12:.22):(id===8||id===9?Math.min(baseHard,.46):baseHard);
  const flat=a.point===1,rad=flat?a.angle*Math.PI/180:0;
  const sn=Math.sin(rad),cs=Math.cos(rad),aspect=flat?100/a.width:1;
  const hx=dx*cs+dy*sn,hy=(dy*cs-dx*sn)*aspect,norm=flat?hx*hx+hy*hy:len;
- const strength=erase?255:flow*2.55;
+ // Buildable per-pass deposition: softer single pass that layers naturally on repeated strokes.
+ const buildup=erase||a.blend?1:[1,2,3].includes(id)?.62:[0,4,12].includes(id)?.72:[8,9,15].includes(id)?.82:1;
+ const strength=erase?255:flow*2.55*buildup;
  for(let j=top;j<bottom;j++)for(let k=left;k<right;k++){
   const i=j*S+k;
   let lim=strokeMask?strokeMask[i]:255;

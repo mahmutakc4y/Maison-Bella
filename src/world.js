@@ -6,7 +6,7 @@ import { tone, footfall, doorChime, petWarning, getRadioState, onRadioChange } f
 import { createTour, allowed, isTouchpadWheel, hideCursor, coords, layout, toggleCompare, current } from './player.js';
 import {
  sculpture, turnFace, sampleComplexion, sculptIdentity, skinColor,
- hairPigment, silk, hairCanvas
+ hairPigment, silk, hairCanvas, createGuestHead, onHeadsReady
 } from './scene.js';
 import { face, style, layers, preview, render, asHex } from './paint.js';
 import {
@@ -594,7 +594,8 @@ function makeStation(T,world){
  tools.onclick=toggle;
  document.addEventListener('keydown',e=>{
   if(dialog.open||mode==='off'||current||e.ctrlKey||e.altKey||e.metaKey)return;
-  if(e.code==='Tab'||e.code==='Escape'&&mode==='tray'){
+  if(e.code==='Escape')return;
+  if(e.code==='Tab'){
    e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)toggle()
   }else if(mode==='tray'&&(e.code==='KeyE'||e.code==='Enter')&&hover>=0){
    e.preventDefault();e.stopImmediatePropagation();take(hover)
@@ -752,8 +753,8 @@ function salonHair(T,head,index,base,{group,mesh,oval,profile,studio=false}){
  const texture=studio?silk(T):null;
  function createMaterial(){
   const mat=new T.MeshStandardMaterial({
-   color:shade,side:T.DoubleSide,vertexColors:true,roughness:.58,
-   map:texture,bumpMap:texture,bumpScale:.00012
+   color:shade,side:T.DoubleSide,vertexColors:true,roughness:.50,
+   map:texture,bumpMap:texture,bumpScale:.00014
   });
   materials.push(mat);return mat
  }
@@ -836,24 +837,23 @@ function salonHair(T,head,index,base,{group,mesh,oval,profile,studio=false}){
   }
  }
  bundle(head,(patch,comb)=>{
-  // Subsurface under the part. It ends behind the face and never crosses
-  // the hairline. Longitudinal UVs let the same pigment flow over the back.
+  // Subsurface under the part. Hugs the skull crown smoothly without a forehead step or part gap.
   patch(58,24,(u,t)=>{
    const a=u*tau,b=PI*(.015+.968*t),r=sin(b);
-   const y=20+128*cos(b),z=-53+96*r*cos(a);
-   const ear=Math.exp(-(((y+20)/44)**2)-(((z+24)/42)**2))*Math.abs(sin(a));
-   return [(95-26*ear)*r*sin(a),y,z]
+   const y=18+123*cos(b),z=-49+92*r*cos(a);
+   const ear=Math.exp(-(((y+22)/40)**2)-(((z+18)/36)**2))*Math.abs(sin(a));
+   return [(91-24*ear)*r*sin(a),y,z]
   },3.1,1.5,.51,false);
   for(const side of [-1,1]){
    const p=side*split,bulk=fullness+Math.max(0,-p*.21);
    const guide=field([
-    [[p,65,81],[p*.74+21,68,80],[p*.45+43,66,76],[64,52,61],[74,26,46],[78,5,31],[80,-13,20],[81,-29,6],[78,-45,-34]],
-    [[p,90,92],[p*.7+26,99+bulk,91],[p*.35+56,98+bulk,80],[81,79,62],[92,46,41],[95,11,20],[96,-7,0],[95,-30,-25],[72,-59,-53]],
-    [[p*.86,125,58],[p*.7+24,136+bulk,56],[p*.4+49,128+bulk,50],[79,95,30],[95,60,11],[103,23,-13],[100,-10,-37],[86,-44,-54],[54,-81,-64]],
-    [[p*.63,148,3],[p*.5+23,151+bulk,0],[p*.34+54,138+bulk,-6],[80,113,-18],[95,77,-36],[101,28,-50],[93,-13,-67],[78,-57,-76],[44,-94,-72]],
-    [[p*.45,150,-42],[p*.31+25,149+bulk,-45],[50,136+bulk,-54],[76,109,-66],[93,73,-77],[94,20,-90],[79,-21,-101],[58,-67,-94],[31,-99,-80]],
-    [[p*.2,131,-92],[19,126,-95],[38,116,-105],[57,95,-116],[68,66,-125],[70,18,-130],[57,-27,-125],[42,-71,-110],[18,-101,-85]],
-    [[1,104,-132],[0,96,-138],[0,84,-147],[0,68,-151],[0,44,-154],[0,17,-155],[0,-29,-149],[0,-72,-125],[0,-101,-91]]
+    [[p,64,79],[p*.74+20,67,78],[p*.45+42,65,73],[63,51,58],[73,26,44],[77,5,29],[79,-13,18],[80,-29,4],[76,-48,-36]],
+    [[p,89,89],[p*.7+25,96+bulk,88],[p*.35+54,95+bulk,77],[79,77,60],[90,45,39],[93,11,18],[94,-7,-2],[92,-30,-27],[70,-60,-54]],
+    [[p*.86,120,56],[p*.7+23,130+bulk,54],[p*.4+48,123+bulk,48],[78,93,28],[93,59,10],[100,23,-14],[97,-10,-37],[83,-45,-55],[52,-82,-64]],
+    [[p*.63,140,3],[p*.5+22,143+bulk,0],[p*.34+52,132+bulk,-6],[78,110,-18],[93,76,-36],[98,28,-50],[91,-13,-67],[76,-58,-75],[43,-94,-70]],
+    [[p*.45,142,-42],[p*.31+24,141+bulk,-45],[49,130+bulk,-54],[74,106,-65],[90,71,-76],[92,20,-89],[77,-21,-99],[57,-68,-92],[30,-99,-77]],
+    [[p*.2,126,-90],[19,121,-93],[37,112,-103],[56,92,-113],[66,64,-121],[68,18,-126],[56,-27,-122],[41,-71,-107],[18,-101,-82]],
+    [[1,100,-128],[0,93,-134],[0,82,-142],[0,66,-146],[0,43,-149],[0,17,-150],[0,-29,-144],[0,-72,-121],[0,-101,-87]]
    ],48);
    function scalp(u,t,h){
     const [x,y,z]=guide(u,t);
@@ -861,10 +861,14 @@ function salonHair(T,head,index,base,{group,mesh,oval,profile,studio=false}){
     const wave=(1+.75*fullness)*sin(26*u+3*t+phase)*bulk;
     const push=wave+h*(.38+.62*bulk);
     const close=1-ease((u-.94)/.06),seam=(1-ease(12*t));
-    let ox=x+push*bulk*close-1.1*seam;
-    const oy=y+push*(1-t*1.57)+.9*edge,oz=z+push*cos(u*PI);
-    const ear=Math.exp(-(((oy+24)/40)**2)-(((oz+22)/30)**2))*ease((ox-35)/25);
-    ox+=Math.max(0,99-ox)*ear;
+    // Softly tuck the front/temple hairline onto the skull and draw the nape cleanly toward the neck.
+    const lineTuck=(1-ease(u*10))*3.4;
+    const napeTuck=ease((t-.8)/.2)*5.5;
+    let ox=x+push*bulk*close-1.1*seam-lineTuck*.45-napeTuck*.35;
+    const oy=y+push*(1-t*1.57)+.9*edge-lineTuck*.2;
+    const oz=z+push*cos(u*PI)-lineTuck*.85+napeTuck*.6;
+    const ear=Math.exp(-(((oy+23)/36)**2)-(((oz+18)/28)**2))*ease((ox-38)/26);
+    ox+=Math.max(0,95-ox)*ear*.82;
     return [side*ox,oy,oz]
    }
    comb(scalp,24,4.2,2.25,34,86,50);
@@ -1358,11 +1362,12 @@ function interior(T,room,h,refit){
  // Leave a 1.7 m opening centred at world x = .65.
  for(const [p,w] of [[group(back,2.395),4.39],[group(back,-3.045),3.09],[right,6.18]]){
   wallBox(p,0,1.78,0,w,3.56,.17,wallMat);
-  box(p,0,.43,.1,w,.86,.065,wood,false);box(p,0,.88,.15,w,.06,.08,metal,false);
-  box(p,0,3.48,.11,w,.14,.13,wood,false);
-  for(let j=-w/2;j<w/2;j+=.48)box(p,j,.43,.134,.03,.84,.04,refit?metal:dark,false);
+  box(p,0,.43,.1,w,.86,.065,wood,false).userData.occluder=true;
+  box(p,0,.88,.15,w,.06,.08,metal,false).userData.occluder=true;
+  box(p,0,3.48,.11,w,.14,.13,wood,false).userData.occluder=true;
+  for(let j=-w/2;j<w/2;j+=.48)box(p,j,.43,.134,.03,.84,.04,refit?metal:dark,false).userData.occluder=true;
  }
- box(inner,0,3.63,0,9.2,.16,6.18,refit?0xe7d8c0:0xb4a691,false);
+ box(inner,0,3.63,0,9.2,.16,6.18,refit?0xe7d8c0:0xb4a691,false).userData.occluder=true;
  for(let n of [-1,1]){
   rod(inner,n*2.11,3.52,.23,.412,.064,metal,undefined,false);rod(inner,n*2.11,3.47,.23,.381,.058,glow(),undefined,false)
  }
@@ -1501,7 +1506,9 @@ function makeRoom(host){
    uv.setY(i,vy);
   }
   uv.needsUpdate=true;
-  return mesh(p,geo,mat,x,y,z,shadow)
+  const m=mesh(p,geo,mat,x,y,z,shadow);
+  m.userData.occluder=true;
+  return m
  }
  function label(p,str,x,y,z,w,h,bg,fg,font='Georgia',width=1024){
   const c=document.createElement('canvas');c.width=width;c.height=Math.round(h/w*width);
@@ -1765,27 +1772,75 @@ function makeRoom(host){
   body.traverse(o=>o.castShadow=false);
   return body
  }
- let mirrorView=null;
- const mirrorCam=new T.PerspectiveCamera(42,1,.04,24);
- const mirrorTargetCam=new T.PerspectiveCamera(42,1,.04,24);
+ let mirrorView=null,mirrorRT=null;
+ const MIRROR_Z=-2.665;
+ const mirrorClip=new T.Plane(new T.Vector3(0,0,1),-(MIRROR_Z-.005));
+ const mirrorCam=new T.PerspectiveCamera(44,1,.04,24);
+ const mirrorTargetCam=new T.PerspectiveCamera(44,1,.04,24);
+ const mirrorReflCam=new T.PerspectiveCamera(76,2.34/1.52,.2,28);
+ const mirrorReflVP=new T.Matrix4();
+ const mirrorLight=new T.PointLight(0xfff1dc,0,4.5);
+ mirrorLight.position.set(0,1.92,-2.38);
+ scene.add(mirrorLight);
+ function ensureMirrorRT(){
+  if(!mirrorRT){
+   mirrorRT=new T.WebGLRenderTarget(1024,1024,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true});
+  }
+  return mirrorRT;
+ }
  function updateMirrorCamera(){
   if(!mirrorView)return;
   const w=host.clientWidth||1,h=host.clientHeight||1,aspect=w/h;
-  mirrorCam.aspect=aspect;mirrorCam.fov=aspect<.82?54:42;
+  mirrorCam.aspect=aspect;mirrorCam.fov=aspect<.82?56:44;
   const e=mirrorView.t*mirrorView.t*(3-2*mirrorView.t);
-  const {anchorPos,anchorYaw,yaw,pitch}=mirrorView;
-  const a=anchorYaw+yaw,dist=1.82,cy=anchorPos.y+1.38;
-  const tx=anchorPos.x+Math.sin(a)*Math.cos(pitch)*dist;
-  const ty=cy+Math.sin(pitch)*dist;
-  const tz=anchorPos.z+Math.cos(a)*Math.cos(pitch)*dist;
-  mirrorTargetCam.position.set(tx,ty,tz);
-  mirrorTargetCam.lookAt(anchorPos.x,cy,anchorPos.z);
+  const {anchorPos,yaw,pitch}=mirrorView;
+  // Over-the-shoulder camera behind the player's right shoulder, strictly inside the salon (clear of walls & chair).
+  const camX=clamp(anchorPos.x+.43+Math.sin(yaw)*.42,-1.1,1.1);
+  const camY=clamp(anchorPos.y+1.58+pitch*.38,1.38,1.88);
+  const camZ=clamp(anchorPos.z+.71*Math.cos(yaw),-1.46,-.98);
+  mirrorTargetCam.position.set(camX,camY,camZ);
+  // Look past the foreground shoulder straight at the player's reflected face & upper body inside the mirror.
+  const reflFaceZ=2*MIRROR_Z-anchorPos.z;
+  mirrorTargetCam.lookAt(anchorPos.x+.01,anchorPos.y+1.47,reflFaceZ);
   mirrorCam.position.copy(mirrorView.fromPos).lerp(mirrorTargetCam.position,e);
   mirrorCam.quaternion.copy(mirrorView.fromQuat).slerp(mirrorTargetCam.quaternion,e);
-  // Shift framing slightly left on wide screens so the avatar stands clear of the right panel.
-  if(w>900)mirrorCam.setViewOffset(w,h,w*.12*e,0,w,h);
+  // Shift framing slightly left on wide screens so the reflected face sits clear of the right-hand editor panel.
+  if(w>900)mirrorCam.setViewOffset(w,h,w*.09*e,0,w,h);
   else mirrorCam.clearViewOffset();
   mirrorCam.updateProjectionMatrix();mirrorCam.updateMatrixWorld();
+  // Mirror the camera position across the mirror plane z = MIRROR_Z for physically accurate planar reflection.
+  mirrorReflCam.position.set(mirrorCam.position.x,mirrorCam.position.y,2*MIRROR_Z-mirrorCam.position.z);
+  mirrorReflCam.up.set(0,1,0);
+  mirrorReflCam.lookAt(0,1.72,MIRROR_Z);
+  mirrorReflCam.updateProjectionMatrix();mirrorReflCam.updateMatrixWorld();
+  mirrorReflVP.multiplyMatrices(mirrorReflCam.projectionMatrix,mirrorReflCam.matrixWorldInverse);
+ }
+ function renderMirrorView(){
+  const rt=ensureMirrorRT();
+  const glass=room?.userData.mirrorGlass;
+  const baseMirror=room?.userData.mirror;
+  updateOcclusion('mirror',mirrorCam);
+  updateMirrorCamera();
+  if(glass&&avatar){
+   glass.material.uniforms.tRefl.value=rt.texture;
+   glass.material.uniforms.reflVP.value.copy(mirrorReflVP);
+   glass.visible=false;
+   if(baseMirror)baseMirror.visible=false;
+   avatar.visible=true;
+   mirrorLight.intensity=1.85;
+   const prevClip=renderer.clippingPlanes;
+   renderer.clippingPlanes=[mirrorClip];
+   renderer.setRenderTarget(rt);
+   renderer.clear();
+   renderer.render(scene,mirrorReflCam);
+   renderer.setRenderTarget(null);
+   renderer.clippingPlanes=prevClip;
+   if(baseMirror)baseMirror.visible=true;
+   glass.visible=true;
+   // Soften foreground lighting contrast so the close-up shoulder/nape recedes behind the crisp reflection.
+   mirrorLight.intensity=.35;
+  }
+  renderer.render(scene,mirrorCam);
  }
  function refreshAvatar(){
   dispose(avatar);avatar=makeAvatar();
@@ -1814,15 +1869,19 @@ function makeRoom(host){
  function openMirrorMode(){
   if(mirrorView?.anim)cancelAnimationFrame(mirrorView.anim);
   avatar??=makeAvatar();
-  tour.placeAvatar(avatar);
+  // Anchor the player directly in front of the vanity mirror, facing -Z (into the mirror).
+  const anchorPos=new T.Vector3(-.14,0,-1.78);
+  const anchorYaw=Math.PI;
+  avatar.position.copy(anchorPos);
+  avatar.rotation.y=anchorYaw;
   avatar.visible=true;
+  $('#shop').classList.add('mirroring');
   const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:360;
   mirrorView={
-   t:0,closing:false,anim:0,yaw:0,pitch:.05,
+   t:0,closing:false,anim:0,yaw:0,pitch:0,
    fromPos:tour.camera.position.clone(),
    fromQuat:tour.camera.quaternion.clone(),
-   anchorPos:avatar.position.clone(),
-   anchorYaw:avatar.rotation.y
+   anchorPos,anchorYaw
   };
   const step=now=>{
    if(!mirrorView||mirrorView.closing)return;
@@ -1847,6 +1906,9 @@ function makeRoom(host){
    if(p<1)mirrorView.anim=requestAnimationFrame(step);
    else{
     mirrorView=null;
+    $('#shop').classList.remove('mirroring');
+    mirrorLight.intensity=0;
+    if(room?.userData.mirrorGlass)room.userData.mirrorGlass.visible=false;
     if(avatar)avatar.visible=false;
     draw();
    }
@@ -2078,20 +2140,21 @@ function makeRoom(host){
    }
   }
  }
- function syncWaitingGuests(){
+ function syncWaitingGuests(force=false){
   if(!room?.userData.waiting?.length||!save.rooms.lounge)return;
   for(const seat of room.userData.waiting){
    const next=planner().order[slot()+seat.userData.wait];
    seat.visible=next!==undefined;
    if(!seat.visible)continue;
    const who=visitor(next);
-   if(seat.userData.profile!==who){
+   if(force||seat.userData.profile!==who){
     dispose(seat.userData.body);
     seat.userData.profile=who;
     seat.userData.body=waitingGuest(seat,who)
    }
   }
  }
+ onHeadsReady(()=>{syncWaitingGuests(true);markShadows();draw()});
  function draw(){
   if(!room?.userData.inner||canvas.parentNode!==host)return;
   const isOverviewMode=!tour.enabled&&!walking&&!transaction&&!animating&&!serviceView&&!mirrorView&&!windowView;
@@ -2111,9 +2174,7 @@ function makeRoom(host){
    }
   }
   if(mirrorView){
-   updateOcclusion('mirror',mirrorCam);
-   updateMirrorCamera();
-   renderer.render(scene,mirrorCam);return
+   renderMirrorView();return
   }
   if(serviceView){
    updateOcclusion('service',serviceCamera);
@@ -2984,13 +3045,10 @@ function makeRoom(host){
  }
  function waitingGuest(seat,who){
   const p=group(seat),index=baseIndex(who.request[0]),skin=skinColor(index);
-  const male=who.gender==='male',dye=hairPigment(index,who);
-  characterHead(group(p,0,1.25,0),{
-   face:male?'Erkek':'Kadın',skin,dye,hair:male?'Kısa':who.seed%2?'Topuz':'Küt'
-  });
+  const headHolder=group(p,0,1.255,0);
+  createGuestHead(T,headHolder,who.request[0],who);
   const coat=seat.userData.wait===1?0x517470:0xba7455;
   oval(p,0,.8,0,.21,.33,.14,coat,false);
-  rod(p,0,1.1,0,.07,.16,skin,undefined,false);
   for(const side of [-1,1]){
    oval(p,side*.107,.55,.18,.102,.093,.29,dark,false);
    rod(p,side*.107,.29,.39,.077,.46,dark,undefined,false);
@@ -3100,6 +3158,41 @@ function makeRoom(host){
    roughness:vanity?.14:.32
   });
   const mirror=box(mainFront,0,1.935,-2.696,2.34,1.52,.06,mirrorMat,false);mirror.userData.use='room';room.userData.mirror=mirror;
+  const mirrorGlassMat=new T.ShaderMaterial({
+   uniforms:{tRefl:{value:null},reflVP:{value:new T.Matrix4()},vanity:{value:vanity?1:0}},
+   vertexShader:`
+    uniform mat4 reflVP;
+    varying vec4 vReflCoord;
+    varying vec2 vUv;
+    void main(){
+     vUv=uv;
+     vec4 wp=modelMatrix*vec4(position,1.);
+     vReflCoord=reflVP*wp;
+     gl_Position=projectionMatrix*viewMatrix*wp;
+    }
+   `,
+   fragmentShader:`
+    uniform sampler2D tRefl;
+    uniform float vanity;
+    varying vec4 vReflCoord;
+    varying vec2 vUv;
+    void main(){
+     vec2 ruv=vReflCoord.xy/max(vReflCoord.w,.0001)*.5+.5;
+     vec3 refl=texture2D(tRefl,clamp(ruv,.002,.998)).rgb;
+     float edge=max(abs(vUv.x-.5),abs(vUv.y-.5))*2.;
+     float vignette=smoothstep(.76,1.,edge);
+     float sheen=pow(clamp(1.-abs((vUv.x*.65+vUv.y*.35)-.58)*2.6,0.,1.),3.)*.045;
+     vec3 col=refl*mix(vec3(.95,.96,.98),vec3(1.,.99,.97),vanity);
+     col+=vec3(.92,.94,.98)*sheen;
+     col*=1.-vignette*(vanity>.5?.08:.16);
+     gl_FragColor=vec4(col,1.);
+     #include <colorspace_fragment>
+    }
+   `
+  });
+  const mirrorGlass=mesh(mainFront,new T.PlaneGeometry(2.34,1.52),mirrorGlassMat,0,1.935,-2.664,false);
+  mirrorGlass.visible=!!mirrorView;
+  room.userData.mirrorGlass=mirrorGlass;
   if(vanity){
    const bulbs=group(mainFront);
    for(let i=0;i<6;i++)for(let x of [-1.22,1.22])oval(bulbs,x,1.32+i*.249,-2.63,.067,.067,.067,glow(),false);
@@ -3377,34 +3470,43 @@ function makeRoom(host){
   pick.setFromCamera(ndc,tour.enabled?tour.camera:camera);
   const hits=pick.intersectObject(room);if(station?.rack)pick.intersectObject(station.rack,true,hits);
   if(person?.visible)pick.intersectObject(person,true,hits);
+  hits.sort((a,b)=>a.distance-b.distance);
+  let wallDist=Infinity;
   for(const hit of hits){
    let p=hit.object,vis=true;
    while(p){if(!p.visible){vis=false;break}p=p.parent}
    if(!vis)continue;
    let object=hit.object;
-   if(tour.enabled&&object===room.userData.mirror&&tour.camera.position.distanceTo(object.position)<3.6)return 'avatar';
+   if(tour.enabled&&(object===room.userData.mirror||object===room.userData.mirrorGlass)&&tour.camera.position.distanceTo(room.userData.mirror.position)<3.6)return 'avatar';
+   let found=null;
    while(object){
     const u=object.userData.use;
     if(u){
      if(u.startsWith('window:')){
-      if(!tour.enabled)break;
-      const wx=WIN_X[+u.slice(7)]??-3.18;
-      if(Math.hypot(tour.camera.position.x-wx,tour.camera.position.z+2.94)<3.9)return u;
+      if(tour.enabled){
+       const wx=WIN_X[+u.slice(7)]??-3.18;
+       if(Math.hypot(tour.camera.position.x-wx,tour.camera.position.z+2.94)<3.9)found=u;
+      }
       break;
      }
-     return u;
+     found=u;break;
     }
     object=object.parent;
    }
+   if(found)return found;
+   if(hit.object.userData.occluder){
+    wallDist=Math.min(wallDist,hit.distance);
+    return;
+   }
   }
-  // When walking up to a window in 1st-person at default eye pitch, surface "Dışarıya bak" automatically.
+  // When walking up to a window in 1st-person at default eye pitch, surface "Dışarıya bak" automatically unless occluded.
   if(tour.enabled&&Math.abs(ndc.x)<.28&&Math.abs(ndc.y)<.38){
    tour.camera.getWorldDirection(camForward);
    if(camForward.z<-.42){
     const px=tour.camera.position.x,pz=tour.camera.position.z;
     for(let i=0;i<WIN_X.length;i++){
      const dx=WIN_X[i]-px,dz=-2.94-pz,dist=Math.hypot(dx,dz);
-     if(dist<3.9&&(dx*camForward.x+dz*camForward.z)/(dist||1)>.7)return 'window:'+i;
+     if(dist<3.9&&dist<wallDist&&(dx*camForward.x+dz*camForward.z)/(dist||1)>.7)return 'window:'+i;
     }
    }
   }
@@ -3454,8 +3556,8 @@ function makeRoom(host){
   if(mirrorView&&!mirrorView.closing){
    if(!drag)return;
    drag[4]=true;
-   mirrorView.yaw=clamp(drag[2]-(e.clientX-drag[0])*.0065,-1.15,1.15);
-   mirrorView.pitch=clamp(drag[3]+(e.clientY-drag[1])*.004,-.22,.35);
+   mirrorView.yaw=clamp(drag[2]-(e.clientX-drag[0])*.0045,-.28,.28);
+   mirrorView.pitch=clamp(drag[3]+(e.clientY-drag[1])*.003,-.12,.16);
    draw();return
   }
   if(transaction?.focused){host.style.cursor=targetAt(e)?"pointer":"default";return}
@@ -3523,7 +3625,7 @@ function makeRoom(host){
   }
  });
  build();
- return {scene,renderer,serviceSeat,previewAvatar,refreshAvatar,openMirrorMode,closeMirrorMode,openWindowView,closeWindowView,isWindowView:()=>!!windowView,deliverPayment,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){if(room?.userData.wing)room.userData.wing.visible=true;updatePayment(drawerStock(save.coins),[]);refreshLockBadges();lightHour();if(index!==guest||actorSeed!==visitor().seed)createGuest(index);if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){windowView=null;tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
+ return {scene,renderer,serviceSeat,previewAvatar,refreshAvatar,openMirrorMode,closeMirrorMode,openWindowView,closeWindowView,isWindowView:()=>!!windowView,deliverPayment,seat,build,walk,resize,decorModel,foodBowl,petModel,syncPets,refreshDrawer,beginPayment,focusPayment,updatePayment,endPayment,get body(){return actor},get room(){return room},makeover(){},show(index,seated){if(room?.userData.wing)room.userData.wing.visible=true;updatePayment(drawerStock(save.coins),[]);refreshLockBadges();lightHour();if(index!==guest||actorSeed!==visitor().seed){createGuest(index);sculpture?.upgradeHead()}if(seated&&!save.mode){actor.setLook(art);actor.hairstyle(style)}pose(seated?1:0);resize()},skip(){token++;animating=false},reset(){windowView=null;tour.reset();angle=.47;tilt=.48;zoom=1;resize()}}
 }
 
 

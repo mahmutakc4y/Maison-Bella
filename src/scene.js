@@ -113,7 +113,43 @@ function sculptIdentity(g,f){
  }
  g.computeVertexNormals();return g
 }
+const complexionCache=new Map();
+function samplePortraitComplexion(T,f){
+ if(complexionCache.has(f.key))return complexionCache.get(f.key).clone();
+ const img=pictures[f.key];
+ if(!img)return new T.Color(skinColor(baseIndex(faces.indexOf(f))));
+ const c=document.createElement('canvas');c.width=c.height=256;
+ const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,256,256);
+ const d=g.getImageData(0,0,256,256).data,sum=[0,0,0],sc=256/S;let n=0;
+ for(const [cx,cy] of [[f.cheek[0],f.cheek[1]+18],[f.cheek[2],f.cheek[3]+18],[f.axis,f.lip[1]+76]]){
+  const ox=Math.round(cx*sc),oy=Math.round(cy*sc);
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+   const px=clamp(ox+j,0,255),py=clamp(oy+i,0,255),k=4*(py*256+px);
+   for(let ch=0;ch<3;ch++)sum[ch]+=d[k+ch];n++;
+  }
+ }
+ c.width=0;
+ const col=new T.Color(asHex(sum.map(x=>x/n)));
+ complexionCache.set(f.key,col);
+ return col.clone();
+}
+function applySkinShading(mat,cacheKey){
+ mat.customProgramCacheKey=()=>cacheKey;
+ mat.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`
+   #include <lights_fragment_end>
+   vec3 sssNorm=normalize(normal);
+   vec3 sssView=normalize(vViewPosition);
+   float sssFresnel=pow(1.-clamp(dot(sssNorm,sssView),0.,1.),2.6);
+   vec3 sssTint=vec3(.96,.62,.52)*diffuseColor.rgb;
+   reflectedLight.directDiffuse+=sssTint*(.065+.085*sssFresnel);
+   reflectedLight.directSpecular+=vec3(1.,.93,.88)*sssFresnel*.045*(1.-roughnessFactor);
+  `);
+ };
+}
 const headSources=new Map();
+let headsReadyCb=null;
+export function onHeadsReady(cb){headsReadyCb=cb}
 function loadHeads(T){
  if(!T.GLTFLoader)return;
  const loader=new T.GLTFLoader();
@@ -126,29 +162,36 @@ function loadHeads(T){
    if(!source)throw Error('UV haritalı kafa bulunamadı');
    headSources.set(gender,source.geometry);
    source.material.map?.dispose();source.material.dispose();
-   if(face&&sculpture&&(faceProfile().gender||'female')===gender&&!current&&$('#shop').hidden)sculpture.paint();
+   if(face&&sculpture&&!current){
+    if($('#shop').hidden)sculpture.paint();
+    else sculpture.upgradeHead();
+   }
+   headsReadyCb?.(gender);
   }).catch(err=>console.warn('Portre yüzü kullanılacak',gender,err));
  }
 }
 
 // The two bundled scans use different units. Keep their original UVs and add
 // an independent makeup channel, shared by the shader, raycaster and cursor.
-function fittedHead(T,source,gender){
+function fittedHead(T,source,gender,f=face){
  const male=gender==='male',g=source.clone(),src=g.attributes.position;
  const pos=new T.BufferAttribute(new Float32Array(src.count*3),3);
- const coverage=portraitMask();
+ const coverage=portraitMask(f);
  const uv=[],colors=[],tri=[],scale=male?.052:.99;
  for(let i=0;i<src.count;i++){
   const x=(src.getX(i)+(male?.073:.003))*scale;
   const y=(src.getY(i)-(male?1.665:.035))*scale;
-  const neck=clamp((-y-.073)/.058);
-  const z=Math.max(src.getZ(i)*scale+(male?-.022:.006),-.18+.12*neck);
-  // Blend the nape into the salon neck earlier than the projecting chin.
-  const rear=clamp((.04-z)/.08);
-  const taper=clamp((-y-.108+.056*rear)/(.03+.017*rear));
-  const fit=1-taper*clamp(1-.045/Math.max(.001,Math.hypot(x,z+.01)));
-  pos.setXYZ(i,x*fit,y,(z+.01)*fit-.01);
-  const [u,v]=makeupUV(x,y,male);
+  const neck=clamp((-y-.070)/.064);
+  const z=Math.max(src.getZ(i)*scale+(male?-.022:.006),-.175+.112*neck);
+  // Smoothly blend the nape & lower jaw into the exact throat cylinder radius (0.050m centred at z=-0.011).
+  const rear=clamp((.036-z)/.085);
+  const taper=clamp((-y-.098+.048*rear)/(.038+.02*rear));
+  const smoothTaper=taper*taper*(3-2*taper);
+  const targetR=.0495+.0035*clamp((-y-.112)/.028);
+  const distNeck=Math.max(.001,Math.hypot(x,z+.011));
+  const fit=1-smoothTaper*(1-targetR/distNeck);
+  pos.setXYZ(i,x*fit,y,(z+.011)*fit-.011);
+  const [u,v]=makeupUV(x,y,male,f);
   uv.push(u,v);
   const shade=coverage(u,v);
   colors.push(shade,shade,shade);
@@ -168,7 +211,79 @@ function fittedHead(T,source,gender){
  return g;
 }
 
-const SKIN_ROUGHNESS=.7;
+const SKIN_ROUGHNESS=.56;
+
+// Realistic 3D head for salon waiting guests using the same GLB scan and PBR skin shading.
+function createGuestHead(T,parent,modelIndex,person){
+ const f=faces[modelIndex]||faces[0],baseId=baseIndex(modelIndex);
+ const features=person?.features||{},gender=person?.gender||'female';
+ const toneScale=1+(features.skin||0)*.095;
+ const skinBase=samplePortraitComplexion(T,f);
+ const skin=skinBase.clone().multiplyScalar(toneScale);
+ const root=new T.Group();parent.add(root);
+ const head=new T.Group();root.add(head);
+ const img=pictures[f.key+(features.hair?'2':'')]||pictures[f.key];
+ const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
+ const source=headSources.get(gender);
+ let geometry;
+ if(source)try{geometry=fittedHead(T,source,gender,f)}catch{}
+ if(!geometry){
+  geometry=refinePortrait(T,sculptIdentity(guestSurface(T,f.key),features));
+  geometry.setAttribute('uv1',geometry.attributes.uv);
+ }
+ const isScan=+!!geometry.userData.head;
+ const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:SKIN_ROUGHNESS,metalness:0,side:T.DoubleSide});
+ mat.customProgramCacheKey=()=>'maison-guest-head-pbr';
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.gScan={value:isScan};
+  shader.uniforms.gComplexion={value:skinBase};
+  shader.uniforms.gTone={value:toneScale};
+  shader.uniforms.gSkin={value:tex};
+  shader.vertexShader=`
+   #ifndef USE_UV1
+   attribute vec2 uv1;
+   #endif
+   #ifndef USE_COLOR
+   attribute vec3 color;
+   #endif
+   varying vec3 vHeadPos;varying float vFaceAo;varying vec2 vFaceUv;
+  `+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vHeadPos=position;vFaceAo=color.r;vFaceUv=uv1;
+  `);
+  shader.fragmentShader=`
+   uniform float gScan;uniform vec3 gComplexion;uniform float gTone;uniform sampler2D gSkin;
+   varying vec3 vHeadPos;varying float vFaceAo;varying vec2 vFaceUv;
+  `+shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   vec3 faceTex=texture2D(gSkin,vFaceUv).rgb;
+   float faceRad=length((vHeadPos.xy+vec2(0.,.012))/vec2(.092,.122));
+   float jawFade=smoothstep(-.116,-.072,vHeadPos.y);
+   float scanMask=(1.-smoothstep(.74,1.03,faceRad))*smoothstep(-.018,.042,vHeadPos.z)*jawFade*smoothstep(0.,.88,vFaceAo);
+   float fallbackMask=smoothstep(.45,.76,vFaceAo)*smoothstep(-.128,-.086,vHeadPos.y);
+   float faceCoverage=mix(fallbackMask,scanMask,gScan);
+   diffuseColor.rgb=mix(gComplexion,faceTex,faceCoverage)*gTone*mix(.58*vFaceAo+.42,1.,gScan);
+  `).replace('#include <lights_fragment_end>',`
+   #include <lights_fragment_end>
+   vec3 sssNorm=normalize(normal);
+   vec3 sssView=normalize(vViewPosition);
+   float sssFresnel=pow(1.-clamp(dot(sssNorm,sssView),0.,1.),2.6);
+   reflectedLight.directDiffuse+=vec3(.96,.62,.52)*diffuseColor.rgb*(.065+.085*sssFresnel);
+   reflectedLight.directSpecular+=vec3(1.,.93,.88)*sssFresnel*.045*(1.-roughnessFactor);
+  `);
+ };
+ const modelMesh=new T.Mesh(geometry,mat);head.add(modelMesh);
+ const skinMat=new T.MeshStandardMaterial({color:skin,roughness:SKIN_ROUGHNESS,metalness:0});
+ applySkinShading(skinMat,'maison-skin-pbr');
+ const helperGroup=(p,x=0,y=0,z=0)=>{const g=new T.Group();p.add(g);g.position.set(x,y,z);return g};
+ const helperMesh=(p,geo,m,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,m.isMaterial?m:new T.MeshStandardMaterial({color:m,roughness:.58}));o.position.set(x,y,z);p.add(o);return o};
+ const helperOval=(p,x,y,z,a,b,c,m)=>{const o=helperMesh(p,new T.SphereGeometry(1,18,14),m,x,y,z);o.scale.set(a,b,c);return o};
+ const hair=salonHair(T,head,baseId,hairPigment(baseId,person),{mesh:helperMesh,group:helperGroup,oval:helperOval,profile:person,studio:false});
+ hair.style(features.hair||0);
+ const throat=new T.CylinderGeometry(.0485,.067,.22,36,20,false);
+ const neckMesh=new T.Mesh(throat,skinMat);neckMesh.position.set(0,-.142,-.011);neckMesh.rotation.x=-.026;root.add(neckMesh);
+ return {root,head,model:modelMesh,hair,tex};
+}
 
 function studioPerson(T,scene,person,material){
  const index=baseIndex(faces.indexOf(face)),features=person.features||{},root=new T.Group();
@@ -195,7 +310,9 @@ function studioPerson(T,scene,person,material){
  const model=mesh(head,geometry,material);
  model.castShadow=model.receiveShadow=true;
  const skinMat=new T.MeshStandardMaterial({color:skin,roughness:SKIN_ROUGHNESS,metalness:0});
+ applySkinShading(skinMat,'maison-skin-pbr');
  const neckMat=new T.MeshStandardMaterial({color:skin,roughness:SKIN_ROUGHNESS,metalness:0,vertexColors:true});
+ applySkinShading(neckMat,'maison-neck-pbr');
  const earGold=new T.MeshStandardMaterial({color:0xd4a764,metalness:.35,roughness:.24});
  const jewels=group(head),clips=group(head);
  if(!geometry.userData.head)for(const s of [-1,1]){
@@ -208,25 +325,25 @@ function studioPerson(T,scene,person,material){
  }
  const hair=salonHair(T,head,index,hairPigment(index,person),{mesh,group,oval,profile:person,studio:true});
  const dye=hairCanvas(T,hair.materials,head);
- // Extend the neck smoothly up inside the jaw/head so the lower rim tucks in seamlessly.
- const throat=new T.CylinderGeometry(.045,.068,.234,80,64,false),p=throat.attributes.position,tones=[];
+ // Extend the neck smoothly up inside the jaw/head matching the fittedHead collar radius (0.0495-0.053m).
+ const throat=new T.CylinderGeometry(.049,.069,.234,80,64,false),p=throat.attributes.position,tones=[];
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),v=clamp((y+.117)/.234);
-  const topInset=clamp((y-.022)/.095);
+  const topInset=clamp((y-.032)/.085);
   const edge=clamp((-y-.055)/.062);
-  const tendon=Math.exp(-Math.pow((Math.abs(x)-.01-.03*v)/.009,2))*(1-topInset);
-  const taperTop=1-.15*topInset*topInset;
-  const xScale=(1-.11*Math.sin(v*Math.PI)+.24*edge*edge)*taperTop;
-  const zScale=(1-.07*Math.sin(v*Math.PI)+.02*tendon)*taperTop;
-  const zOff=.003*(1-topInset);
+  const tendon=Math.exp(-Math.pow((Math.abs(x)-.012-.028*v)/.01,2))*(1-topInset);
+  const taperTop=1-.06*topInset*topInset;
+  const xScale=(1-.07*Math.sin(v*Math.PI)+.2*edge*edge)*taperTop;
+  const zScale=(1-.05*Math.sin(v*Math.PI)+.018*tendon)*taperTop;
+  const zOff=.002*(1-topInset);
   // Keep upper neck albedo identical to head complexion; apply only subtle shading lower down.
-  const shade=(1-.07*edge)*(1+.022*tendon)*(.99+.02*sprayDot(i,781));
+  const shade=(1-.05*edge)*(1+.018*tendon)*(.992+.016*sprayDot(i,781));
   tones.push(shade,shade,shade);
   p.setXYZ(i,x*xScale,y,z*zScale+zOff)
  }
  throat.setAttribute('color',new T.Float32BufferAttribute(tones,3));throat.computeVertexNormals();
- const neck=mesh(root,throat,neckMat,0,-.144,-.01);
- neck.rotation.x=-.028;
+ const neck=mesh(root,throat,neckMat,0,-.143,-.011);
+ neck.rotation.x=-.024;
  neck.castShadow=neck.receiveShadow=true;
  // The neckline overlaps the customer's own jacket at the clavicle.
  const seam=mesh(root,new T.TorusGeometry(.074,.0021,10,80),earGold,0,-.164,-.008);
@@ -430,7 +547,7 @@ function projectSurface(T,model,camera){
  for(let i=0;i<count;i++){U.push(uv.getX(i)*S);V.push((1-uv.getY(i))*S)}
  for(let i=0;i<endpoints;i+=3){
   const a=tri[i],b=tri[i+1],c=tri[i+2];
-  if(geo.userData.head&&(position.getZ(a)<.015||geo.attributes.color.getX(a)<.49))continue;
+  if(geo.userData.head&&(position.getZ(a)<-.024||geo.attributes.color.getX(a)<.12))continue;
   const l=Math.floor(Math.min(U[a],U[b],U[c])/step),r=Math.floor(Math.max(U[a],U[b],U[c])/step);
   const t=Math.floor(Math.min(V[a],V[b],V[c])/step),d=Math.floor(Math.max(V[a],V[b],V[c])/step);
   for(let row=t;row<=d;row++)for(let col=l;col<=r;col++)charts[row*width+col]?.push(i)
@@ -521,33 +638,38 @@ function makeSculpture(){
    }
    float faceNoise=fract(52.982*fract(dot(floor(vFaceUv*1254.),vec2(.06711056,.00583715))))-.5;
    faceTex=max(vec3(0.),faceTex+faceNoise*.011);
-   // Evaluate in head space so rotating the camera never moves the blend; fade the lower edge smoothly into the neck.
-   float faceRad=length((vHeadPos.xy+vec2(0.,.014))/vec2(.084,.112));
-   float jawFade=smoothstep(-.106,-.068,vHeadPos.y);
-   float scanMask=(1.-smoothstep(.68,.98,faceRad))*smoothstep(.018,.064,vHeadPos.z)
-                  *jawFade*smoothstep(0.,1.,vFaceAo);
-   float fallbackMask=smoothstep(.48,.77,vFaceAo)*smoothstep(-.128,-.086,vHeadPos.y);
+   // Evaluate in head space so rotating the camera never moves the blend; cover cheeks, temples, forehead & chin smoothly.
+   float faceRad=length((vHeadPos.xy+vec2(0.,.012))/vec2(.092,.122));
+   float jawFade=smoothstep(-.116,-.072,vHeadPos.y);
+   float scanMask=(1.-smoothstep(.74,1.03,faceRad))*smoothstep(-.018,.042,vHeadPos.z)
+                  *jawFade*smoothstep(0.,.88,vFaceAo);
+   float fallbackMask=smoothstep(.45,.76,vFaceAo)*smoothstep(-.128,-.086,vHeadPos.y);
    float faceCoverage=mix(fallbackMask,scanMask,scan);
    vec3 skinCol=mix(complexion,faceTex,faceCoverage)*tone;
-   diffuseColor.rgb=skinCol*mix(.56*vFaceAo+.44,1.,scan);
+   diffuseColor.rgb=skinCol*mix(.58*vFaceAo+.42,1.,scan);
    vec4 coatLayer=texture2D(coating,vec2(vFaceUv.x,1.-vFaceUv.y));
   `)
   .replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    if(bare<.5&&coatLayer.r>.004){
-    roughnessFactor=mix(roughnessFactor,.24,clamp(coatLayer.r*faceCoverage,0.,1.));
+    roughnessFactor=mix(roughnessFactor,.19,clamp(coatLayer.r*faceCoverage,0.,1.));
    }
   `)
   .replace('#include <lights_fragment_end>',`
    #include <lights_fragment_end>
+   vec3 sssNorm=normalize(normal);
+   vec3 sssView=normalize(vViewPosition);
+   float sssFresnel=pow(1.-clamp(dot(sssNorm,sssView),0.,1.),2.6);
+   reflectedLight.directDiffuse+=vec3(.96,.62,.52)*diffuseColor.rgb*(.065+.085*sssFresnel);
+   reflectedLight.directSpecular+=vec3(1.,.93,.88)*sssFresnel*.045*(1.-roughnessFactor);
    if(bare<.5&&coatLayer.r>.004){
-    vec3 nEye=normalize(normal),nBase=normalize(vHeadNorm);
+    vec3 nEye=sssNorm,nBase=normalize(vHeadNorm);
     vec3 keyDir=normalize(vec3(.48,.54,1.)),halfway=normalize(keyDir+vec3(0.,0.,1.));
     float grain=fract(52.982*fract(dot(floor(vFaceUv*1254.),vec2(.06711056,.00583715))));
     float tilt=min(1.,length(nEye-nBase)*5.);
     float hot=pow(max(0.,dot(nEye,halfway)),35.);
     float cold=pow(max(0.,dot(nBase,halfway)),35.);
-    float gleam=(hot-cold*.52)*tilt*(.14+grain*.12)*coatLayer.r;
+    float gleam=(hot-cold*.52)*tilt*(.15+grain*.12)*coatLayer.r;
     float twinkle=pow(max(0.,cos(grain*219.+dot(nEye,vec3(38.,-29.,15.)))),22.);
     gleam+=tilt*coatLayer.${renderer.capabilities.isWebGL2?"g":"a"}*twinkle*step(.83,grain)*.48;
     reflectedLight.directSpecular+=vec3(1.,.94,.84)*gleam*faceCoverage;
@@ -568,7 +690,8 @@ function makeSculpture(){
  }
  function select(f){
   const person=faceProfile(),k=[f.key,person.seed,person.gender,headSources.has(person.gender||'female')].join('-');
-  if(k===last){if(!actor.root.parent.visible)actor.root.parent.visible=true;return}
+  let inScene=false;for(let p=actor?.root;p;p=p.parent)if(p===scene){inScene=true;break}
+  if(k===last&&inScene){if(!actor.root.parent.visible)actor.root.parent.visible=true;return}
   if(actor)actor.dispose();
   const socket=shopRoom.seat(faces.indexOf(f),person);
   actor=studioPerson(T,socket,person,material);model=actor.model;last=k;viewKey='';
@@ -576,6 +699,21 @@ function makeSculpture(){
   uniforms.tone.value=1+(person.features?.skin||0)*.095;
   renderer.shadowMap.needsUpdate=true;
   pigment.needsUpdate=true
+ }
+ function upgradeHead(){
+  if(!face)return;
+  const person=faceProfile(),k=[face.key,person.seed,person.gender,headSources.has(person.gender||'female')].join('-');
+  let socket=actor?.root?.parent;
+  let inScene=false;for(let p=socket;p;p=p.parent)if(p===scene){inScene=true;break}
+  if(!inScene)socket=shopRoom?.body?.head;
+  if(!socket||(k===last&&inScene))return;
+  if(actor)actor.dispose();
+  actor=studioPerson(T,socket,person,material);model=actor.model;last=k;viewKey='';
+  uniforms.scan.value=+!!model.geometry.userData.head;
+  uniforms.tone.value=1+(person.features?.skin||0)*.095;
+  actor.dress(false,true,false);
+  renderer.shadowMap.needsUpdate=true;
+  pigment.needsUpdate=true;
  }
  function orient(){
   const pts=landmarks[face.key],mid=(pts[234][0]+pts[454][0])/2;
@@ -675,7 +813,11 @@ function makeSculpture(){
  }
  function rayHit(x,y){
   const h=intersect(x,y);
-  if(!h||(model.geometry.userData.head&&model.worldToLocal(h.point).z<.015))return null;
+  if(!h)return null;
+  if(model.geometry.userData.head){
+   const loc=model.worldToLocal(h.point.clone());
+   if(loc.z<-.026||loc.y<-.12||loc.y>.125)return null;
+  }
   return [Math.round(h.uv1.x*S),Math.round((1-h.uv1.y)*S)]
  }
  function hit(x,y){if(activeFace&&neutral())display();return model?(model.geometry.userData.head?rayHit(x,y):projected().hit(x,y)):null}
@@ -730,7 +872,7 @@ function makeSculpture(){
   tool.scale.set(width,1-load*(flex?.08:.025),width);
   display()
  }
- return {paint,hit,rayHit,hairPoint,project,canvas,select,wand,capture,saveReference,renderReference,display,neutral,
+ return {paint,hit,rayHit,hairPoint,project,canvas,select,upgradeHead,wand,capture,saveReference,renderReference,display,neutral,
   get hair(){return actor?.hair},get model(){return model},get rig(){return actor?.rig},get screen(){return screen},
   react(){actor?.rig.react()},seat(){
    shopRoom.seat(faces.indexOf(face),faceProfile());orient();viewKey='';
@@ -776,6 +918,6 @@ export function setOrbitMode(v){ orbitMode = v; }
 export {
  sculpture, orbitDrag, orbitMode, isTurned,
  sampleComplexion, faceMuscles, faceProfile, startingStyle, actorName,
- skinColor, hairPigment, sculptIdentity, studioPerson, refinePortrait,
+ skinColor, hairPigment, sculptIdentity, studioPerson, createGuestHead, refinePortrait,
  silk, hairCanvas, projectSurface, makeSculpture, turnFace, initSculpture, visiblePhoto
 };

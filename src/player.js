@@ -99,24 +99,24 @@ function updateCursor(){
 
 // Share the salon footprints with the pets and allow extra clearance for turns.
 const fixed=[
- [-.73,.73,-1.13,.46],[.28,1.14,-.58,.2],[-2.03,2.03,-3,-1.67],[1.66,4.48,1.05,2.51],
- [2.72,4.43,-2.02,.68],[-4.02,-2.97,-2.76,-1.6],[1.7,2.76,-2.7,-1.57],
- [-3.56,-1.56,1.85,3]
+ [-.73,.73,-1.13,.46],[.28,1.14,-.58,.2],[-2.03,2.03,-3.9,-2.53],[2.82,5.5,1.72,3.18],
+ [4.18,5.56,-1.72,.82],[-5.55,-4.65,-3.72,-2.75],[2.18,3.12,-3.72,-2.75],
+ [-4.55,-2.65,2.75,3.9],[-4.72,-3.38,-3.78,-2.42]
 ];
-const trolley=[-1.81,-.76,-1.02,.02],pump=[1,2.07,-1.17,-.15],cabinet=[-3.01,-1.77,-3,-2.01];
+const trolley=[-2.02,-.94,-1.02,.02],pump=[1.12,2.18,-1.17,-.15],cabinet=[-3.15,-1.95,-3.9,-2.85];
 export function allowed(u,v,margin=0){
- if(v>2.67-margin){
+ if(v>3.5-margin){
   if(margin||!rooms.some(r=>save.rooms[r.key]))return false;
-  if(v<3.4)return Math.abs(u-.65)<.51;
-  if(v<4.74)return Math.abs(u)<4.16;
-  const room=rooms.find(r=>Math.abs(u-r.x)<(v<5.46?.51:1.15));
-  if(!room||!save.rooms[room.key]||v>8.6)return false;
+  if(v<4.26)return Math.abs(u-.85)<.56;
+  if(v<5.58)return Math.abs(u)<5.36;
+  const room=rooms.find(r=>Math.abs(u-r.x)<(v<6.32?.56:1.55));
+  if(!room||!save.rooms[room.key]||v>9.46)return false;
   const x=u-room.x;
-  if(room.key==='lounge')return v<7.15;
-  if(room.key==='wash')return v<8.02&&(v<6.57||x>.1);
-  return v<8.32&&(Math.abs(v-7.09)>.69||Math.abs(x)>1.07);
+  if(room.key==='lounge')return v<8.01;
+  if(room.key==='wash')return v<8.88&&(v<7.43||x>.1);
+  return v<9.18&&(Math.abs(v-7.95)>.69||Math.abs(x)>1.07);
  }
- if(Math.abs(u)>4.06-margin||v< -2.51+margin)return false;
+ if(Math.abs(u)>5.3-margin||v< -3.35+margin)return false;
  function block([l,r,b,t]){return u>l-margin&&u<r+margin&&v>b-margin&&v<t+margin}
  if(fixed.some(block)||save.shop.tools&&block(trolley)||save.shop.air&&block(pump)||save.shop.cabinet&&block(cabinet))return false;
  return !furniture.some(({key,x,z,space})=>space&&save.decor[key]&&
@@ -125,11 +125,11 @@ export function allowed(u,v,margin=0){
 
 // Perspective view at the player's eye height. Movement is relative to gaze.
 function createTour(T,host,redraw,hit,activate){
- const camera=new T.PerspectiveCamera(67,1,.038,38);
+ const camera=new T.PerspectiveCamera(67,1,.038,44);
  camera.rotation.order='YXZ';
- let enabled=false,yaw=0,pitch=-.13,x=0,z=2.37,frame=0,previous=0,distance=0;
+ let enabled=false,yaw=0,pitch=-.13,x=0,z=2.85,frame=0,previous=0,distance=0;
  const keys=new Set(),movement=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
- const canMove=()=>enabled&&!walking&&!dialog.open&&!$('#shop').hidden&&!shopRoom?.isWindowView?.();
+ const canMove=()=>enabled&&!walking&&!dialog.open&&!$('#shop').hidden&&!shopRoom?.isWindowView?.()&&!shopRoom?.isCoffeeSeated?.();
  function resize(){
   camera.aspect=host.clientWidth/host.clientHeight||1;
   camera.fov=camera.aspect<.82?82:67;camera.updateProjectionMatrix();position()
@@ -139,10 +139,14 @@ function createTour(T,host,redraw,hit,activate){
   camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
  }
  function look(dx,dy,a,b){yaw=a-dx*.0048;pitch=clamp(b-dy*.0045,-1.15,1.08);position();redraw()}
- function reset(){x=0;z=2.37;yaw=0;pitch=-.13;distance=0;resize()}
+ function reset(){x=0;z=2.85;yaw=0;pitch=-.13;distance=0;resize()}
  function clear(){keys.clear();cancelAnimationFrame(frame);frame=0;previous=0}
  function toggle(){
   if(walking||dialog.open||$('#shop').hidden)return;
+  if(enabled){
+   if(shopRoom?.isCoffeeSeated?.())shopRoom.closeCoffeeSeat();
+   if(shopRoom?.isWindowView?.())shopRoom.closeWindowView();
+  }
   enabled=!enabled;clear();$('#shop').classList.toggle('inside',enabled);
   $('#tour').textContent=enabled?'Genel bakış':'Dükkânı gez';
   $('#tour').setAttribute('aria-pressed',enabled);$('#overObject').hidden=true;
@@ -172,15 +176,19 @@ function createTour(T,host,redraw,hit,activate){
  window.addEventListener('keydown',e=>{
   if(dialog.open||$('#shop').hidden||walking||e.altKey||e.metaKey||e.ctrlKey)return;
   if(!e.repeat&&e.code==='KeyV'){
+   if(shopRoom?.isCoffeeSeated?.())shopRoom.closeCoffeeSeat();
    if(shopRoom?.isWindowView?.())shopRoom.closeWindowView();
    return toggle();
   }
   if(!enabled)return;
-  if(e.code==='KeyF'&&!e.repeat){
-   if(shopRoom?.closeWindowView?.())return;
-   return activate(hit({clientX:host.clientWidth/2,clientY:host.clientHeight/2}));
+  if((e.code==='KeyF'||e.code==='Space')&&!e.repeat){
+   if(shopRoom?.isCoffeeSeated?.()){e.preventDefault();shopRoom.sipCoffee();return}
+   if(e.code==='KeyF'){
+    if(shopRoom?.closeWindowView?.())return;
+    return activate(hit({clientX:host.clientWidth/2,clientY:host.clientHeight/2}));
+   }
   }
-  if(movement.includes(e.code)){if(shopRoom?.isWindowView?.())return;e.preventDefault();down(e.code)}
+  if(movement.includes(e.code)){if(shopRoom?.isWindowView?.()||shopRoom?.isCoffeeSeated?.())return;e.preventDefault();down(e.code)}
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clear);
  $('#tour').onclick=toggle;
@@ -390,6 +398,7 @@ document.onkeydown=e=>{
   if(!$('#shop').hidden){
    e.preventDefault();
    if(walking){$('#skip').click();return}
+   if(shopRoom?.closeCoffeeSeat?.())return;
    if(shopRoom?.closeWindowView?.())return;
    if($('#shop').classList.contains('inside')){$('#tour').click();return}
    settingsPanel();

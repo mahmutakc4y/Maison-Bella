@@ -412,6 +412,61 @@ function doorChime() {
  for (const [i, hzVal] of [1174, 1568, 2093].entries()) tone(hzVal, i * .079, .78, .024 / (1 + i));
 }
 
+export function coffeeBrewSound() {
+ if (!playing || !audio) return;
+ const t = audio.currentTime, dur = 1.15;
+ // Soft espresso pump hum + pressurized steam hiss + ready chime
+ const hum = audio.createOscillator(), humG = audio.createGain();
+ hum.type = 'triangle';
+ hum.frequency.setValueAtTime(112, t);
+ hum.frequency.linearRampToValueAtTime(126, t + .75);
+ humG.gain.setValueAtTime(.0001, t);
+ humG.gain.linearRampToValueAtTime(.034, t + .12);
+ humG.gain.linearRampToValueAtTime(.026, t + .85);
+ humG.gain.exponentialRampToValueAtTime(.0001, t + dur);
+ hum.connect(humG).connect(sfxGain || master);
+ hum.start(t); hum.stop(t + dur + .04);
+ const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * dur), audio.sampleRate);
+ const data = buf.getChannelData(0);
+ for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (.7 + .3 * Math.sin(i / 480));
+ const hiss = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+ hiss.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.1;
+ f.frequency.setValueAtTime(2200, t);
+ f.frequency.exponentialRampToValueAtTime(4200, t + .55);
+ f.frequency.exponentialRampToValueAtTime(1700, t + dur);
+ g.gain.setValueAtTime(.0001, t);
+ g.gain.linearRampToValueAtTime(.095, t + .18);
+ g.gain.linearRampToValueAtTime(.075, t + .82);
+ g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+ hiss.connect(f).connect(g).connect(sfxGain || master);
+ hiss.start(t);
+ tone(880, 1.05, .24, .03);
+ tone(1174, 1.18, .3, .026);
+}
+
+export function coffeeSipSound() {
+ if (!playing || !audio) return;
+ const t = audio.currentTime, dur = .42;
+ const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * dur), audio.sampleRate);
+ const data = buf.getChannelData(0);
+ for (let i = 0; i < data.length; i++) {
+  const p = i / data.length;
+  data[i] = (Math.random() * 2 - 1) * Math.sin(p * Math.PI);
+ }
+ const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+ src.buffer = buf; f.type = 'bandpass'; f.Q.value = 2.6;
+ f.frequency.setValueAtTime(860, t);
+ f.frequency.exponentialRampToValueAtTime(1950, t + .22);
+ f.frequency.exponentialRampToValueAtTime(620, t + dur);
+ g.gain.setValueAtTime(.0001, t);
+ g.gain.linearRampToValueAtTime(.085, t + .09);
+ g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+ src.connect(f).connect(g).connect(sfxGain || master);
+ src.start(t);
+ // Soft ceramic saucer clink right after the sip
+ tone(1520, .34, .11, .016);
+}
+
 export function initAudioControls() {
  if (save) {
   if (typeof save.radioTrack === 'number') {

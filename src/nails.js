@@ -1,4 +1,4 @@
-import {clamp,shapes,finishes,shades} from './data.js';
+import {clamp,shapes,finishes,shades,rooms,ANNEX_Z} from './data.js';
 import {tone,brushNoise} from './audio.js';
 
 // A curved nail plate with independent widths at the cuticle and free edge.
@@ -20,10 +20,11 @@ function plate(T,shape){
 
 export function nailService({state:s,order,view:v,say,choices,button,stage,refresh,spend,finish,lock}){
  const {T,effects,group,oval,rod,mesh,box,camera,actor}=v;
- const hands=group(effects,2.93,.856,7.1),tips=[];
+ const nx=rooms.find(r=>r.key==='nails').x,nz=ANNEX_Z+2;
+ const hands=group(effects,nx-.07,.856,nz),tips=[];
  hands.rotation.y=Math.PI/2;
  const skin=actor.limbs?.[0]?.hand?.children?.[0]?.material?.color??0xd89870;
- const lamp=new T.PointLight(0x833cff,0,.44);effects.add(lamp);lamp.position.set(3.135,.94,7.1);
+ const lamp=new T.PointLight(0x833cff,0,.44);effects.add(lamp);lamp.position.set(nx+.135,.94,nz);
  const file=box(effects,0,0,0,.028,.009,.14,0xba8b95),brush=group(effects);
  rod(brush,0,.024,0,.004,.048,0x38232e);
  rod(brush,0,.071,0,.011,.055,0xb99052);
@@ -122,7 +123,7 @@ export function nailService({state:s,order,view:v,say,choices,button,stage,refre
   const start=performance.now();
   function tick(now){
    const t=clamp((now-start)/2350),slide=clamp(Math.min(t,1-t)*5);
-   hands.position.x=2.93+.227*slide*slide*(3-2*slide);
+   hands.position.x=nx-.07+.227*slide*slide*(3-2*slide);
    lamp.intensity=t>.2&&t<.8?.085:0;
    stage('UV · Kurutuluyor',100*t);v.draw();
    if(t<1)frame=requestAnimationFrame(tick);
@@ -169,8 +170,8 @@ export function nailService({state:s,order,view:v,say,choices,button,stage,refre
  return {render,stroke,release(){last=-1},begin(){
   v.zoom(()=>{
    arms.forEach(align=>align());
-   if(s.step===2)v.cameraAt([3.6,.978,7.1],[3.15,.889,7.1],54);
-   else v.cameraAt([3.06,1.29,7.1],[2.924,.87,7.1],48)
+   if(s.step===2)v.cameraAt([nx+.6,.978,nz],[nx+.15,.889,nz],54);
+   else v.cameraAt([nx+.06,1.29,nz],[nx-.076,.87,nz],48)
   });
   say(order.practice?'Şekli, rengi ve bitişi sen seç; oklarla müşteri değiştirebilirsin.':'Tırnak uçlarımı '+shapes[order.shape].toLocaleLowerCase('tr')+' törpüler misin?')
  },stop(){cancelAnimationFrame(frame);plates.forEach(g=>g.dispose())},

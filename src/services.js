@@ -1,4 +1,4 @@
-import { $,dialog,faces,icon,salonStock,shades } from './data.js';
+import { $,dialog,faces,icon,salonStock,shades,rooms,ANNEX_Z } from './data.js';
 import { save,persist,levels,shopRoom,storePanel } from './main.js';
 import { tone } from './audio.js';
 import { nailService } from './nails.js';
@@ -15,11 +15,15 @@ export function openService(order,name,onLeave,onPay,onSwitchGuest){
   shopRoom.room.visible=false;
   const {effects,box}=view;
   if(order.kind==='nails'){
-   box(effects,3,.78,7.1,.74,.09,1.31,0xb1877f);
-   for(const side of [-1,1])box(effects,3.213,.91,7.1+side*.165,.278,.17,.03,0xffecd0);
-   box(effects,3.213,1,7.1,.278,.05,.36,0xb36e79);
-   box(effects,3.213,.835,7.1,.278,.014,.32,0xad8ad9)
-  }else box(effects,-3.66,1.6,6.3,6,6,.08,0xab867c)
+   const nx=rooms.find(r=>r.key==='nails').x,nz=ANNEX_Z+2;
+   box(effects,nx,.78,nz,.74,.09,1.31,0xb1877f);
+   for(const side of [-1,1])box(effects,nx+.213,.91,nz+side*.165,.278,.17,.03,0xffecd0);
+   box(effects,nx+.213,1,nz,.278,.05,.36,0xb36e79);
+   box(effects,nx+.213,.835,nz,.278,.014,.32,0xad8ad9)
+  }else{
+   const wx=rooms.find(r=>r.key==='wash').x-.66;
+   box(effects,wx,1.6,ANNEX_Z+1.2,6,6,.08,0xab867c)
+  }
  }
  const panel=document.createElement('section');
  panel.id='service';

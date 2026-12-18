@@ -1,7 +1,7 @@
 import {
  $, $$, S, clamp, assets, faces, products, requests, visit,
  upgrades, hours, contracts, salonStock, serviceBrief, serviceNames, lightFilters, themes, costs, icons, icon,
- hardness, order, art, dialog, brief, stage, ring, opts, visitCache, petFullness, petCritical, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies, priceReplies, customerBudget
+ hardness, order, art, dialog, brief, stage, ring, opts, visitCache, MAX_PETS, petFullness, petCritical, pets, collars, avatarFields, rooms, furniture, supplies, clientThoughts, cashValues, drawerStock, changeReplies, priceReplies, customerBudget
 } from './data.js';
 import {
  tone, petSound, petWarning, playing, getRadioState, toggleRadio, selectTrack, nextTrack, prevTrack,
@@ -766,7 +766,7 @@ function photoBrief(){
 // Local product catalogue. Render each thumbnail once and share the preview
 // renderer between products. No network or GPU requirement for purchases.
 const showroomFacts={
- espresso:['Espresso makinesi','%80 ve üzeri · +8 ₺','Kahve servisi yok','Her kahve 8 ₺','Müşterine koltuğunda espresso ikram et. Memnuniyeti en az %80 olursa hesabına 8 ₺ eklenir.'],
+ espresso:['Espresso makinesi','%80 ve üzeri · +8 ₺ · Etkileşimli','Kahve servisi yok','Her kahve 8 ₺ + kahve molası','Müşterine koltuğunda espresso ikram et; ayrıca dükkânda kendine sıcak kahve yapıp koltukta veya cam kenarında içebilirsin.'],
  cabinet:['Kozmetik vitrini','4+ ürün · +15 ₺','Sadece makyaj ücreti','Ürün satışı +15 ₺','En az dört ürün isteyen müşterin %72 veya daha yüksek puan verirse vitrinden alışveriş yapar.'],
  camera:['Stüdyo kamerası','%95 ve üzeri · +20 ₺','Sadece makyaj ücreti','Çekim ücreti +20 ₺','Memnuniyeti en az %95 olan müşteriler makyajdan sonra bir portre çekimi satın alır.'],
  trophy:['Altın kupa','Günlük prime +40 ₺','30 / 45 / 70 ₺','70 / 85 / 110 ₺','Ajandadan seçtiğin hedefi tutturduğunda gün sonu primine 40 ₺ eklenir.'],
@@ -1252,7 +1252,10 @@ const showroomArt=(()=>{
 })();
 
 const expenseNames={rooms:'Dükkan büyütme',adopt:'Sahiplenme',collar:'Tasma',food:'Mama',decor:'Dekorasyon',stock:'Ürün dolumu',tool:'Araç yenileme'};
+const PET_LIMIT_MSG='En fazla 2 evcil hayvanın olabilir. Yeni bir hayvan almak için önce mevcutlardan birini sahiplendirmelisin.';
 function petList(){
+ const ownedCount=Object.keys(save.pets).length;
+ const limitReached=ownedCount>=MAX_PETS;
  const food={name:'Mama',art:modelCard({key:'food'}),info:'Stok · '+save.food+' porsiyon',actions:[
   {type:'food',label:'3 porsiyon',cost:6,buy:()=>save.food+=3}
  ]};
@@ -1265,7 +1268,8 @@ function petList(){
      if(!has)owned.colors.push(i);
      owned.collar=i;shopRoom?.syncPets();
     }};
-  }):[{type:'adopt',label:'Sahiplen',cost:p.cost,buy:()=>{
+  }):[{type:'adopt',label:'Sahiplen',cost:p.cost,blocked:limitReached?PET_LIMIT_MSG:'',buy:()=>{
+   if(Object.keys(save.pets).length>=MAX_PETS)return;
    save.pets[p.key]={collar:null,colors:[],fullness:100,fedAt:Date.now()};shopRoom?.syncPets();
   }}];
   return {name:p.name,info:p.breed+(owned?' · Tasma':p.cat?' · Kedi':' · Köpek'),art:modelCard(p),actions};
@@ -1300,7 +1304,8 @@ export function petPanel(p,react){
  };
  $('#petRelease').onclick=()=>{
   confirmChange(p.name+' sahiplendirilsin mi?','Yeni yuvasına gidecek ve tasmasıyla birlikte salondan ayrılacak.',()=>{
-   delete save.pets[p.key];persist();dialog.close();shopRoom?.syncPets()
+   delete save.pets[p.key];persist();dialog.close();shopRoom?.syncPets();
+   toast(p.name+' yeni yuvasına uğurlandı.');
   });
   $('#ok').textContent='Sahiplendir';
   $('#cancel').onclick=()=>petPanel(p,react)
@@ -1403,10 +1408,10 @@ function supplyList(){
 function shopCards(rows){
  return rows.map(({name,info,actions,art=''},i)=>
   '<section class="sr-card">'+art+'<div class="sr-text"><h3>'+name+'</h3><p>'+info+'</p></div>'+
-  actions.map(({label,cost,disabled,color},j)=>'<div class="sr-buy"><button data-offer="'+i+'-'+j+'" '+(disabled||cost>save.coins?'disabled':'')+'>'+(color?'<span class="collarDot" style="background:#'+color.toString(16)+'"></span>':'')+label+(cost?' · '+cost+' ₺':'')+'</button></div>').join('')+'</section>'
+  actions.map(({label,cost,disabled,color,blocked},j)=>'<div class="sr-buy"><button data-offer="'+i+'-'+j+'" '+(disabled||(!blocked&&cost>save.coins)?'disabled':'')+(blocked?' class="sr-limit"':'')+'>'+(color?'<span class="collarDot" style="background:#'+color.toString(16)+'"></span>':'')+label+(cost?' · '+cost+' ₺':'')+'</button></div>').join('')+'</section>'
  ).join('');
 }
-function showroom(tab='tools',detail='',notice=''){
+function showroom(tab='tools',detail='',notice='',warn=false){
  const room=tab==='room';
  const catalog={rooms:roomList,supplies:supplyList,decor:decorList,pets:petList};
  const rows=catalog[tab]?.();
@@ -1416,10 +1421,10 @@ function showroom(tab='tools',detail='',notice=''){
  const money=n=>n.toLocaleString('tr-TR')+' ₺';
  const title=(key)=>showroomFacts[key][0];
  const photo=([key,name])=>'<img alt="'+name+'" draggable="false" src="'+showroomArt.thumb(key)+'">';
- const inventory=tab==='rooms'?rooms.filter(r=>save.rooms[r.key]).length:tab==='decor'?furniture.filter(f=>save.decor[f.key]).length:list.reduce((sum,[k])=>sum+(save.shop[k]?1:0),0);
- const countTotal=tab==='rooms'?rooms.length:tab==='decor'?furniture.length:list.length;
- const showCount=!rows||tab==='rooms'||tab==='decor';
- const countLabel=tab==='rooms'?'açıldı':'alındı';
+ const inventory=tab==='rooms'?rooms.filter(r=>save.rooms[r.key]).length:tab==='decor'?furniture.filter(f=>save.decor[f.key]).length:tab==='pets'?Object.keys(save.pets).length:list.reduce((sum,[k])=>sum+(save.shop[k]?1:0),0);
+ const countTotal=tab==='rooms'?rooms.length:tab==='decor'?furniture.length:tab==='pets'?MAX_PETS:list.length;
+ const showCount=!rows||tab==='rooms'||tab==='decor'||tab==='pets';
+ const countLabel=tab==='rooms'?'açıldı':tab==='pets'?'hayvan':'alındı';
  const heading='<div class="sr-head"><h2>Salonu geliştir</h2><div class="sr-wallet">'+icon('coin')+'<span>Kasada <strong>'+money(save.coins)+'</strong></span></div></div>';
  const tabs='<div class="sr-controls"><div id="shopTabs" role="group" aria-label="Ürün türü"><button data-tab="tools">'+icon('brush')+'Ekipman</button><button data-tab="room">'+icon('spark')+'Tadilat</button><button data-tab="rooms">Dükkan Büyütme / Odalar</button><button data-tab="advanced">'+icon('coin')+'Prestij</button><button data-tab="decor">Dekorasyon</button><button data-tab="supplies">Sarf Malzeme &amp; Yenileme</button><button data-tab="pets">Evcil Hayvanlar</button></div><span class="sr-count" '+(showCount?'':'hidden')+'>'+inventory+' / '+countTotal+' '+countLabel+'</span></div>';
  function purchase([key,name,cost]){
@@ -1444,13 +1449,19 @@ function showroom(tab='tools',detail='',notice=''){
  }
  const status=notice||(rows?'':!item?'Karşılaştırmak için ürün görseline dokun.':'');
  modal('<section id="showroom" aria-label="Salon mağazası">'+heading+(item?inspect(item):tabs+'<div class="sr-catalog">'+(rows?shopCards(rows):list.map(card).join(''))+'</div>')+
-  '<div class="sr-note" role="status">'+(notice?icon('check'):'')+status+'</div></section>');
+  '<div class="sr-note'+(warn?' warn':'')+'" role="status">'+(notice&&!warn?icon('check'):'')+status+'</div></section>');
  const panel=$('#showroom');
  if(tab==='supplies'&&$('#shop').hidden)panel.querySelector('.sr-controls')?.setAttribute('hidden','');
  panel.querySelectorAll('[data-model]').forEach(canvas=>showroomArt.preview(canvas,(tab==='pets'?pets:furniture).find(item=>item.key===canvas.dataset.model)||{key:'food'}));
  panel.querySelectorAll('[data-offer]').forEach(el=>el.onclick=()=>{
   const [i,j]=el.dataset.offer.split('-'),row=rows[i],action=row.actions[j];
-  if(!el.isConnected||action.disabled||save.coins<action.cost)return;
+  if(!el.isConnected||action.disabled)return;
+  if(action.blocked){
+   tone(220,0,.18,.04);toast(action.blocked);
+   showroom(tab,'',action.blocked,true);
+   return;
+  }
+  if(save.coins<action.cost)return;
   if(action.cost)bookEntry(action.type,-action.cost);
   action.buy();persist();wallet();shopRefresh();shopRoom?.refreshDrawer();tone(650);
   showroom(tab,'',row.name+' · '+action.label.split(' · ')[0]+' ✓');

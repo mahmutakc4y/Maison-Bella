@@ -542,10 +542,11 @@ export const avatarFields={
  apron:['Önlük','#922d4b','#245759','#272435','#89588e','#bf6745'],
  accessory:['Aksesuar','Yok','Gözlük','Küpe','İkisi']
 };
+export const SALON_HX=5.8,SALON_HZ=3.9,ANNEX_Z=5.96;
 export const rooms=[
- {key:'wash',x:-3,name:'Saç Yıkama & Bakım Odası',cost:420,info:'Yıkama koltuğu, lavabo ve aynalı fön tezgâhı. Kuaför ve makyaj + saç randevularını açar.'},
+ {key:'wash',x:-3.86,name:'Saç Yıkama & Bakım Odası',cost:420,info:'Yıkama koltuğu, lavabo ve aynalı fön tezgâhı. Kuaför ve makyaj + saç randevularını açar.'},
  {key:'lounge',x:0,name:'Bekleme Salonu & Ekstra Koltuklar',cost:350,info:'17.00 randevusu açılır. En az %72 memnuniyette +5 ₺ prestij geliri.'},
- {key:'nails',x:3,name:'Tırnak / Manikür Odası',cost:380,info:'İki sandalyeli manikür masası, UV lambası ve oje rafları. Manikür randevularını açar.'}
+ {key:'nails',x:3.86,name:'Tırnak / Manikür Odası',cost:380,info:'İki sandalyeli manikür masası, UV lambası ve oje rafları. Manikür randevularını açar.'}
 ];
 const hours=['09.00','11.00','13.00','15.00','17.00'];
 const contracts=[
@@ -718,14 +719,15 @@ export const supplies=products.map((p,k)=>({
 }));
 
 export const furniture=[
- {key:'loungeChairRelax',name:'Gül kurusu berjer',location:'Giriş köşesi',cost:115,x:-3.79,z:-.83,yaw:1.26,height:.91,space:[.56,.48]},
- {key:'pottedPlant',name:'Seramikte agav',location:'Yıkama istasyonunun yanı',cost:45,x:-3.92,z:2.5,height:1.31,space:[.27,.27]},
- {key:'bookcaseOpen',name:'Meşe raf',location:'Kanepenin arkası',cost:90,x:3.58,z:-2.46,height:1.48,space:[.39,.24]},
- {key:'lampRoundFloor',name:'Pirinç lambader',location:'Okuma köşesi',cost:80,x:-2.93,z:-1.46,height:1.7,space:[.2,.2]},
- {key:'rugRound',name:'Kadife halı',location:'Berjerin önü',cost:65,x:-2.63,z:-.55,height:.016}
+ {key:'loungeChairRelax',name:'Gül kurusu berjer',location:'Giriş köşesi',cost:115,x:-4.92,z:-.85,yaw:1.26,height:.91,space:[.56,.48]},
+ {key:'pottedPlant',name:'Seramikte agav',location:'Yıkama istasyonunun yanı',cost:45,x:-5.15,z:3.25,height:1.31,space:[.27,.27]},
+ {key:'bookcaseOpen',name:'Meşe raf',location:'Kanepenin arkası',cost:90,x:5.3,z:-2.25,yaw:-Math.PI/2,height:1.48,space:[.26,.42]},
+ {key:'lampRoundFloor',name:'Pirinç lambader',location:'Okuma köşesi',cost:80,x:-5.05,z:-2.15,height:1.7,space:[.2,.2]},
+ {key:'rugRound',name:'Kadife halı',location:'Berjerin önü',cost:65,x:-3.75,z:-.55,height:.016}
 ].map(item=>({...item,path:'assets/models/furniture/'+item.key+'.glb'}));
 
 // Neck position and radius in fractions of standing height, facing +Z.
+export const MAX_PETS=2;
 export const petCritical=20;
 export function petFullness(state,now=Date.now()){
  const elapsed=Math.max(0,now-state.fedAt);

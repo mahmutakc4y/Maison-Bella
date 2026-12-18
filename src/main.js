@@ -211,7 +211,7 @@ function enterRoom(){
  if(save.closing)evening()
 }
 function runWalk(enter,index,cash,name=visitor().name,rejected=false){
- station?.leave();$('#overObject').hidden=true;walking=true;$('#shop').hidden=false;$('#shop').classList.add('moving');$('#walkText').textContent=name+(enter?' içeri giriyor…':rejected?' teklifi reddetti ve ayrılıyor…':' ayrılıyor  ·  +'+cash+' ₺');
+ station?.leave();shopRoom?.closeCoffeeSeat?.();shopRoom?.closeWindowView?.();$('#overObject').hidden=true;walking=true;$('#shop').hidden=false;$('#shop').classList.add('moving');$('#walkText').textContent=name+(enter?' içeri giriyor…':rejected?' teklifi reddetti ve ayrılıyor…':' ayrılıyor  ·  +'+cash+' ₺');
  shopRoom?.resize();
  const finish=()=>{
   if(!walking)return;walking=false;$('#shop').classList.remove('moving');
@@ -286,7 +286,7 @@ $('#reset').onclick=()=>{
 };
 
 function takePayment(money,rating,ticket,finalize){
- station?.leave();
+ station?.leave();shopRoom?.closeCoffeeSeat?.();shopRoom?.closeWindowView?.();
  walking=true;skipWalk=null;
  $('#shop').hidden=false;$('#shop').classList.add('moving','paying');
  $('#overObject').hidden=true;
